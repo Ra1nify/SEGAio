@@ -3,39 +3,50 @@ import '../../shared/ini_reader.dart';
 import '../section_widget.dart';
 import '../setting_field.dart';
 
+/// [dns] — 服务器地址（idac 有 router、cxb 有 title）
 class NetworkSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
-  const NetworkSection({super.key, required this.projectPath, this.searchKeyword = ''});
+  final String gameType;
+  const NetworkSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
   @override
   State<NetworkSection> createState() => _NetworkSectionState();
 }
 
 class _NetworkSectionState extends State<NetworkSection> implements ConfigSection {
   final _dnsCtrl = TextEditingController();
-  bool _loading = true, _netenv = false;
-  double _suffix = 11.0;
+  final _routerCtrl = TextEditingController();
+  final _titleCtrl = TextEditingController();
+  final _aimedbCtrl = TextEditingController();
+  bool _loading = true;
   String _dnsPreset = 'Custom';
-  static const _presets = {'Local': '127.0.0.1', 'AquaDX': 'aquadx.hydev.org', 'RIN-NET': 'aqua.naominet.live', 'Yuzu-net': 'aime.yuzunet.cn', 'Custom': ''};
+  static const _presets = {'Local': '127.0.0.1', 'Aqua': 'aime.my-aqua.net', 'AquaNet': 'aquadx.hydev.org', 'RinNET': 'aqua.naominet.live', 'MuNET': 'play.mumur.net', 'Yuzu-net': 'aime.yuzunet.cn', 'Custom': ''};
+
+  bool get _showRouter => widget.gameType == 'idac';  // idac 有 dns.router
+  bool get _showTitle => widget.gameType == 'cxb';    // cxb 有 dns.title
+  bool get _showAimedb => widget.gameType == 'chusan'; // chusan 有 dns.aimedb
 
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { _dnsCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _dnsCtrl.dispose(); _routerCtrl.dispose(); _titleCtrl.dispose(); _aimedbCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final ini = await IniReader.load(widget.projectPath);
-      final dns = ini?.section('dns');
+      final dns = (await IniReader.load(widget.projectPath))?.section('dns');
       if (dns != null) {
         final v = dns.getString('default');
         _dnsCtrl.text = v;
         _dnsPreset = 'Custom';
         _presets.forEach((k, p) { if (v == p && k != 'Custom') _dnsPreset = k; });
+        _routerCtrl.text = dns.getString('router');
+        _titleCtrl.text = dns.getString('title');
+        _aimedbCtrl.text = dns.getString('aimedb');
       }
-      final ne = ini?.section('netenv');
-      if (ne != null) { _netenv = ne.getBool('enable'); _suffix = ne.getInt('addrSuffix', 11).toDouble(); }
     } finally { if (mounted) setState(() => _loading = false); }
   }
 
@@ -43,18 +54,18 @@ class _NetworkSectionState extends State<NetworkSection> implements ConfigSectio
   void reloadData() => _load();
 
   @override
-  Map<String, Map<String, String>> getConfigData() => {
-    'dns': { 'default': _dnsCtrl.text },
-    'netenv': { 'enable': _netenv ? '1' : '0', 'addrSuffix': _suffix.toInt().toString() },
-  };
+  Map<String, Map<String, String>> getConfigData() {
+    final m = <String, String>{ 'default': _dnsCtrl.text };
+    if (_showRouter) m['router'] = _routerCtrl.text;
+    if (_showTitle) m['title'] = _titleCtrl.text;
+    if (_showAimedb) m['aimedb'] = _aimedbCtrl.text;
+    return { 'dns': m };
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    const targets = ['Server Address', 'Enable NetEnv', 'IP Suffix'];
-    if (kw.isNotEmpty && !targets.any((l) => l.toLowerCase().contains(kw.toLowerCase()))) return const SizedBox.shrink();
-
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SettingField(section: 'dns', field: 'default', label: 'Server Address', searchKeyword: kw,
         child: Row(children: [
@@ -65,9 +76,15 @@ class _NetworkSectionState extends State<NetworkSection> implements ConfigSectio
           Expanded(child: TextBox(controller: _dnsCtrl, placeholder: '127.0.0.1', enabled: _dnsPreset == 'Custom')),
         ]),
       ),
-      SwitchField(section: 'netenv', field: 'enable', label: 'Enable NetEnv', value: _netenv, onChanged: (v) => setState(() => _netenv = v), searchKeyword: kw),
-      SettingField(section: 'netenv', field: 'addrSuffix', label: 'IP Suffix: ${_suffix.toInt()}', searchKeyword: kw,
-        child: Slider(value: _suffix, min: 2, max: 254, onChanged: _netenv ? (v) => setState(() => _suffix = v) : null)),
+      if (_showRouter)
+        SettingField(section: 'dns', field: 'router', label: 'Router Address', searchKeyword: kw,
+          child: TextBox(controller: _routerCtrl, placeholder: '10.0.0.254')),
+      if (_showTitle)
+        SettingField(section: 'dns', field: 'title', label: 'Title Server URL', searchKeyword: kw,
+          child: TextBox(controller: _titleCtrl, placeholder: 'https://127.0.0.1:9002')),
+      if (_showAimedb)
+        SettingField(section: 'dns', field: 'aimedb', label: 'AimeDB Address', searchKeyword: kw,
+          child: TextBox(controller: _aimedbCtrl, placeholder: 'e.g. https://aime.example.com')),
     ]);
   }
 }

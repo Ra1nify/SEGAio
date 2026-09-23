@@ -103,7 +103,7 @@ class ProjectDialogs {
                     value: selectedType,
                     items: [
                       const ComboBoxItem(value: _defaultType, child: Text('缺省')),
-                      ...gameTypes.map((gt) => ComboBoxItem(value: gt.id, child: Text(gt.label))),
+                      ...sortedGameTypes.map((gt) => ComboBoxItem(value: gt.id, child: Text(gt.label))),
                     ],
                     onChanged: (v) {
                       if (v == null) return;

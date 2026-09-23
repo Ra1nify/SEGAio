@@ -16,6 +16,8 @@ use windows::core::PCWSTR;
 mod chu;
 use chu::{ChusanData, ChusanParser};
 
+mod launcher;
+
 // ---------------------------------------------------------------------------
 // JSON structures (match Dart side exactly)
 // ---------------------------------------------------------------------------
@@ -65,9 +67,9 @@ static RUNNING: Mutex<Option<RunningState>> = Mutex::new(None);
 // ---------------------------------------------------------------------------
 
 /// Register the callback function pointer that Dart/Flutter provides.
-/// Called once before `revealer_start`.
+/// Called once before `rust_io_start`.
 #[no_mangle]
-pub extern "C" fn revealer_register_callback(cb: Option<extern "C" fn(*const c_char)>) {
+pub extern "C" fn rust_io_register_callback(cb: Option<extern "C" fn(*const c_char)>) {
     let mut guard = CALLBACK.lock().unwrap();
     *guard = cb;
 }
@@ -76,7 +78,7 @@ pub extern "C" fn revealer_register_callback(cb: Option<extern "C" fn(*const c_c
 /// `config_ptr` – a C string containing JSON matching `RevealerConfig`.
 /// Returns 0 on success, -1 on failure (fallback mode started).
 #[no_mangle]
-pub extern "C" fn revealer_start(config_ptr: *const c_char) -> i32 {
+pub extern "C" fn rust_io_start(config_ptr: *const c_char) -> i32 {
     if config_ptr.is_null() {
         return -1;
     }
@@ -108,7 +110,7 @@ pub extern "C" fn revealer_start(config_ptr: *const c_char) -> i32 {
 
 /// Stop the shared-memory polling loop and join the background thread.
 #[no_mangle]
-pub extern "C" fn revealer_stop() -> i32 {
+pub extern "C" fn rust_io_stop() -> i32 {
     let mut guard = RUNNING.lock().unwrap();
     if let Some(state) = guard.take() {
         state.stop_flag.store(true, Ordering::SeqCst);
@@ -122,7 +124,7 @@ pub extern "C" fn revealer_stop() -> i32 {
 /// Free a C string previously allocated by Rust and passed to Dart.
 /// Called from Dart side after processing callback data.
 #[no_mangle]
-pub extern "C" fn revealer_free_string(ptr: *mut c_char) {
+pub extern "C" fn rust_io_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
         unsafe {
             let _ = CString::from_raw(ptr);
@@ -178,7 +180,7 @@ fn push_to_dart(patch: RevealerPatch) {
     if let Some(callback) = cb {
         if let Ok(json) = serde_json::to_string(&patch) {
             if let Ok(c_str) = CString::new(json) {
-                // Intentionally leak -- Dart side will free via revealer_free_string
+                // Intentionally leak -- Dart side will free via rust_io_free_string
                 let ptr = c_str.into_raw();
                 callback(ptr as *const c_char);
             }

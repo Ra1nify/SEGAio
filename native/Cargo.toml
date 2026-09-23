@@ -1,5 +1,5 @@
 [package]
-name = "revealer"
+name = "rust_io"
 version = "1.0.0"
 edition = "2021"
 

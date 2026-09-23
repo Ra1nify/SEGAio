@@ -6,14 +6,18 @@ import '../setting_field.dart';
 class XinputSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
-  const XinputSection({super.key, required this.projectPath, this.searchKeyword = ''});
+  final String gameType;
+  const XinputSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
   @override
   State<XinputSection> createState() => _XinputSectionState();
 }
 
 class _XinputSectionState extends State<XinputSection> implements ConfigSection {
-  bool _loading = true, _autoN = true, _singleStick = true, _linear = true;
-  int _leftDead = 7849, _rightDead = 8689;
+  bool _loading = true, _autoN = true, _singleStick = true, _linear = true, _analogStick = true;
+  int _leftDead = 7849, _rightDead = 8689, _stickDeadzone = 7849;
+
+  bool get _showAnalogStick => widget.gameType == 'apm3'; // apm3 有 analogStickEnabled
+  bool get _showStickDeadzone => widget.gameType == 'fgo'; // fgo 有 stickDeadzone
 
   @override
   void initState() { super.initState(); _load(); }
@@ -21,8 +25,13 @@ class _XinputSectionState extends State<XinputSection> implements ConfigSection 
   Future<void> _load() async {
     setState(() => _loading = true);
     try { final s = (await IniReader.load(widget.projectPath))?.section('xinput');
-      if (s != null) { _autoN = s.getBool('autoNeutral', true); _singleStick = s.getBool('singleStickSteering', true);
-        _linear = s.getBool('linearSteering', true); _leftDead = s.getInt('leftStickDeadzone', 7849); _rightDead = s.getInt('rightStickDeadzone', 8689); }
+      if (s != null) {
+        _autoN = s.rawGetOrDefault('autoNeutral', '1') == '1'; _singleStick = s.rawGetOrDefault('singleStickSteering', '1') == '1';
+        _linear = s.rawGetOrDefault('linearSteering', '1') == '1';
+        _leftDead = s.getInt('leftStickDeadzone', 7849); _rightDead = s.getInt('rightStickDeadzone', 8689);
+        _analogStick = s.rawGetOrDefault('analogStickEnabled', '1') == '1';
+        _stickDeadzone = s.getInt('stickDeadzone', 7849);
+      }
     } finally { if (mounted) setState(() => _loading = false); }
   }
 
@@ -30,9 +39,14 @@ class _XinputSectionState extends State<XinputSection> implements ConfigSection 
   void reloadData() => _load();
 
   @override
-  Map<String, Map<String, String>> getConfigData() => { 'xinput': { 'autoNeutral': _autoN ? '1' : '0',
-    'singleStickSteering': _singleStick ? '1' : '0', 'linearSteering': _linear ? '1' : '0',
-    'leftStickDeadzone': _leftDead.toString(), 'rightStickDeadzone': _rightDead.toString() } };
+  Map<String, Map<String, String>> getConfigData() {
+    final m = <String, String>{ 'autoNeutral': _autoN ? '1' : '0',
+      'singleStickSteering': _singleStick ? '1' : '0', 'linearSteering': _linear ? '1' : '0',
+      'leftStickDeadzone': _leftDead.toString(), 'rightStickDeadzone': _rightDead.toString() };
+    if (_showAnalogStick) m['analogStickEnabled'] = _analogStick ? '1' : '0';
+    if (_showStickDeadzone) m['stickDeadzone'] = _stickDeadzone.toString();
+    return { 'xinput': m };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +60,12 @@ class _XinputSectionState extends State<XinputSection> implements ConfigSection 
         child: NumberBox<int>(value: _leftDead, onChanged: (v) { if (v != null) setState(() => _leftDead = v); }, min: 0, max: 32767, mode: SpinButtonPlacementMode.inline)),
       SettingField(section: 'xinput', field: 'rightStickDeadzone', label: 'Right Stick Deadzone', searchKeyword: kw,
         child: NumberBox<int>(value: _rightDead, onChanged: (v) { if (v != null) setState(() => _rightDead = v); }, min: 0, max: 32767, mode: SpinButtonPlacementMode.inline)),
+      if (_showAnalogStick)
+        SwitchField(section: 'xinput', field: 'analogStickEnabled', label: 'Analog Stick Enabled', value: _analogStick,
+          onChanged: (v) => setState(() => _analogStick = v), searchKeyword: kw),
+      if (_showStickDeadzone)
+        SettingField(section: 'xinput', field: 'stickDeadzone', label: 'Stick Deadzone', searchKeyword: kw,
+          child: NumberBox<int>(value: _stickDeadzone, onChanged: (v) { if (v != null) setState(() => _stickDeadzone = v); }, min: 0, max: 32767, mode: SpinButtonPlacementMode.inline)),
     ]);
   }
 }

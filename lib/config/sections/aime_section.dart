@@ -11,7 +11,8 @@ class AimeSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
   final bool isGlobalRelative;
-  const AimeSection({super.key, required this.projectPath, this.searchKeyword = '', required this.isGlobalRelative});
+  final String gameType;
+  const AimeSection({super.key, required this.projectPath, this.searchKeyword = '', required this.isGlobalRelative, this.gameType = ''});
   @override
   State<AimeSection> createState() => _AimeSectionState();
 }
@@ -20,6 +21,9 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
   final _pathCtrl = TextEditingController();
   final _scanCtrl = TextEditingController();
   bool _loading = true, _enable = false, _highBaud = false;
+  bool _felicaGen = false, _aimeGen = true;
+
+  bool get _showCardGen => widget.gameType == 'idz'; // idz 有 felicaGen/aimeGen
 
   @override
   void initState() { super.initState(); _load(); }
@@ -33,9 +37,11 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
       final aime = ini?.section('aime');
       if (aime != null) {
         _enable = aime.getBool('enable');
-        _highBaud = aime.getBool('highBaud');
+        _highBaud = aime.rawGetOrDefault('highBaud') == '1'; // 模板中以 ;highBaud=1 注释存在
         _pathCtrl.text = aime.getString('aimePath');
         _scanCtrl.text = aime.getString('scan');
+        _felicaGen = aime.rawGetOrDefault('felicaGen') == '1';
+        _aimeGen = aime.rawGetOrDefault('aimeGen', '1') == '1';
       }
     } finally { if (mounted) setState(() => _loading = false); }
   }
@@ -86,9 +92,16 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
   }
 
   @override
-  Map<String, Map<String, String>> getConfigData() => {
-    'aime': { 'enable': _enable ? '1' : '0', 'aimePath': _pathCtrl.text, 'highBaud': _highBaud ? '1' : '0', 'scan': _scanCtrl.text },
-  };
+  Map<String, Map<String, String>> getConfigData() {
+    final m = <String, String>{
+      'enable': _enable ? '1' : '0',
+      'aimePath': _pathCtrl.text,
+      'highBaud': _highBaud ? '1' : '0',
+      'scan': _scanCtrl.text,
+    };
+    if (_showCardGen) { m['felicaGen'] = _felicaGen ? '1' : '0'; m['aimeGen'] = _aimeGen ? '1' : '0'; }
+    return { 'aime': m };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +129,12 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
           Button(child: const Icon(FluentIcons.keyboard_classic), onPressed: () => VKMapper.scan(context, (hex) => setState(() => _scanCtrl.text = hex))),
         ]),
       ),
+      if (_showCardGen) ...[ // idz: 卡类型生成控制
+        SwitchField(section: 'aime', field: 'felicaGen', label: 'Emulate FeliCa', value: _felicaGen,
+          onChanged: (v) => setState(() => _felicaGen = v), searchKeyword: kw),
+        SwitchField(section: 'aime', field: 'aimeGen', label: 'Emulate Aime', value: _aimeGen,
+          onChanged: (v) => setState(() => _aimeGen = v), searchKeyword: kw),
+      ],
     ]);
   }
 }

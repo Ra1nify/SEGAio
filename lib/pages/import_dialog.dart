@@ -17,7 +17,7 @@ class ImportDialog {
     required Function(Project) onSuccess,
   }) {
     final pathController = TextEditingController();
-    String selectedType = gameTypes.first.id;
+    String selectedType = sortedGameTypes.first.id;
 
     // 从 settings.json 读取 segatoolsVersion，有值即允许导入
     final settingsFile = File(p.join(AppPaths.dataDir, 'settings.json'));
@@ -46,7 +46,7 @@ class ImportDialog {
                   child: ComboBox<String>(
                     isExpanded: true,
                     value: selectedType,
-                    items: gameTypes.map((gt) =>
+                    items: sortedGameTypes.map((gt) =>
                         ComboBoxItem(value: gt.id, child: Text(gt.label))).toList(),
                     onChanged: (v) {
                       if (v == null) return;

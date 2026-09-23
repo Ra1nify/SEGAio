@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Build the native revealer.dll (Rust cdylib) for SEGAio.
+    Build the native rust_io.dll (Rust cdylib) for SEGAio.
 .DESCRIPTION
     Compiles the Rust project in native/ and copies the resulting
-    revealer.dll to the SEGAio project root so that Flutter/Dart's
+    rust_io.dll to the SEGAio project root so that Flutter/Dart's
     FFI can load it at runtime.
 .NOTES
     Run from the native/ directory or pass -ProjectRoot.
@@ -23,7 +23,7 @@ $cargoProfile  = if ($BuildDebug) { "" } else { "--release" }
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host ">>> Build revealer.dll for SEGAio" -ForegroundColor Cyan
+Write-Host ">>> Build rust_io.dll for SEGAio" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 # ═══════════════════════════════════════════════════════════════════
@@ -61,7 +61,7 @@ try {
 # ═══════════════════════════════════════════════════════════════════
 
 Write-Host ""
-Write-Host ">>> Stage 2: Building revealer.dll ($buildProfile)..." -ForegroundColor Cyan
+Write-Host ">>> Stage 2: Building rust_io.dll ($buildProfile)..." -ForegroundColor Cyan
 
 Push-Location $PSScriptRoot
 
@@ -80,10 +80,10 @@ Pop-Location
 # ═══════════════════════════════════════════════════════════════════
 
 Write-Host ""
-Write-Host ">>> Stage 3: Deploying revealer.dll..." -ForegroundColor Cyan
+Write-Host ">>> Stage 3: Deploying rust_io.dll..." -ForegroundColor Cyan
 
-$srcDll = Join-Path $PSScriptRoot "target\$buildProfile\revealer.dll"
-$dstDll = Join-Path $ProjectRoot "revealer.dll"
+$srcDll = Join-Path $PSScriptRoot "target\$buildProfile\rust_io.dll"
+$dstDll = Join-Path $ProjectRoot "rust_io.dll"
 
 if (-not (Test-Path $srcDll)) {
     Write-Host ""
@@ -96,7 +96,7 @@ if (-not (Test-Path $srcDll)) {
 Copy-Item -Path $srcDll -Destination $dstDll -Force
 
 $sizeKB = [math]::Round((Get-Item $srcDll).Length / 1KB, 1)
-Write-Host "    Copied: revealer.dll → $ProjectRoot\  ($sizeKB KB)" -ForegroundColor Green
+Write-Host "    Copied: rust_io.dll → $ProjectRoot\  ($sizeKB KB)" -ForegroundColor Green
 
 # ═══════════════════════════════════════════════════════════════════
 # Done
@@ -104,6 +104,6 @@ Write-Host "    Copied: revealer.dll → $ProjectRoot\  ($sizeKB KB)" -Foregroun
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host ">>> Done: revealer.dll built and deployed successfully." -ForegroundColor Green
+Write-Host ">>> Done: rust_io.dll built and deployed successfully." -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""

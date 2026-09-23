@@ -3,10 +3,12 @@ import '../../shared/ini_reader.dart';
 import '../section_widget.dart';
 import '../setting_field.dart';
 
+/// [keychip] — Keychip 设置（apm3/ekt/sekito 有 platformId，idac/tokyo 有 region，cxb 有 billing*）
 class BoardSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
-  const BoardSection({super.key, required this.projectPath, this.searchKeyword = ''});
+  final String gameType;
+  const BoardSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
   @override
   State<BoardSection> createState() => _BoardSectionState();
 }
@@ -14,28 +16,38 @@ class BoardSection extends StatefulWidget {
 class _BoardSectionState extends State<BoardSection> implements ConfigSection {
   final _idCtrl = TextEditingController();
   final _subnetCtrl = TextEditingController();
-  final _pcbidCtrl = TextEditingController();
-  bool _loading = true, _sysEnable = true, _freeplay = false;
-  int _dipsw1 = 1, _dipsw2 = 1, _dipsw3 = 1, _dipsw4 = 0, _dipsw5 = 0;
-  String? _idErr, _subnetErr, _pcbidErr;
+  final _platformIdCtrl = TextEditingController();
+  final _billingCaCtrl = TextEditingController();
+  final _billingPubCtrl = TextEditingController();
+  bool _loading = true;
+  int _region = 4, _billingType = 0;
+  String? _idErr, _subnetErr;
+
+  bool get _showPlatformId => ['apm3', 'ekt', 'sekito'].contains(widget.gameType);
+  bool get _showRegion => ['idac', 'tokyo'].contains(widget.gameType);
+  bool get _showBilling => widget.gameType == 'cxb';
 
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { _idCtrl.dispose(); _subnetCtrl.dispose(); _pcbidCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    for (final c in [_idCtrl, _subnetCtrl, _platformIdCtrl, _billingCaCtrl, _billingPubCtrl]) c.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final ini = await IniReader.load(widget.projectPath);
-      var s = ini?.section('keychip');
-      if (s != null) { _idCtrl.text = s.getString('id'); _subnetCtrl.text = s.getString('subnet'); }
-      s = ini?.section('pcbid');
-      if (s != null) { _pcbidCtrl.text = s.getString('serialNo'); }
-      s = ini?.section('system');
-      if (s != null) { _sysEnable = s.getBool('enable', true); _freeplay = s.getBool('freeplay');
-        _dipsw1 = s.getInt('dipsw1', 1); _dipsw2 = s.getInt('dipsw2', 1); _dipsw3 = s.getInt('dipsw3', 1);
-        _dipsw4 = s.getInt('dipsw4'); _dipsw5 = s.getInt('dipsw5'); }
+      final s = (await IniReader.load(widget.projectPath))?.section('keychip');
+      if (s != null) {
+        _idCtrl.text = s.getString('id');
+        _subnetCtrl.text = s.getString('subnet');
+        _platformIdCtrl.text = s.getString('platformId');
+        _region = s.getInt('region', 4);
+        _billingCaCtrl.text = s.getString('billingCa');
+        _billingPubCtrl.text = s.getString('billingPub');
+        _billingType = s.getInt('billingType');
+      }
       _validate();
     } finally { if (mounted) setState(() => _loading = false); }
   }
@@ -47,45 +59,48 @@ class _BoardSectionState extends State<BoardSection> implements ConfigSection {
     setState(() {
       _idErr = !RegExp(r'^A\d{2}[EX]-(01|20)[ABCDEU]\d{8}$').hasMatch(_idCtrl.text) ? 'Format: A69E-01A88888888' : null;
       _subnetErr = !RegExp(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$').hasMatch(_subnetCtrl.text) ? 'Invalid IP' : null;
-      _pcbidErr = !RegExp(r'^[A-Z0-9]+$').hasMatch(_pcbidCtrl.text) ? 'Invalid PCBID' : null;
     });
   }
 
   @override
-  Map<String, Map<String, String>> getConfigData() => {
-    'keychip': { 'id': _idCtrl.text, 'subnet': _subnetCtrl.text },
-    'pcbid': { 'serialNo': _pcbidCtrl.text },
-    'system': { 'enable': _sysEnable ? '1' : '0', 'freeplay': _freeplay ? '1' : '0',
-      'dipsw1': _dipsw1.toString(), 'dipsw2': _dipsw2.toString(), 'dipsw3': _dipsw3.toString(),
-      'dipsw4': _dipsw4.toString(), 'dipsw5': _dipsw5.toString() },
-  };
+  Map<String, Map<String, String>> getConfigData() {
+    final kc = <String, String>{ 'id': _idCtrl.text, 'subnet': _subnetCtrl.text };
+    if (_showPlatformId) kc['platformId'] = _platformIdCtrl.text;
+    if (_showRegion) kc['region'] = _region.toString();
+    if (_showBilling) {
+      kc['billingCa'] = _billingCaCtrl.text;
+      kc['billingPub'] = _billingPubCtrl.text;
+      kc['billingType'] = _billingType.toString();
+    }
+    return { 'keychip': kc };
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    const labels = ['Keychip ID', 'Subnet', 'PCBID', 'System', 'Free Play', 'LAN Install', 'Monitor', 'Cab Type'];
-    if (kw.isNotEmpty && !labels.any((l) => l.toLowerCase().contains(kw.toLowerCase()))) return const SizedBox.shrink();
-
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SettingField(section: 'keychip', field: 'id', label: 'Keychip ID', searchKeyword: kw, error: _idErr,
         child: TextBox(controller: _idCtrl, onChanged: (_) => _validate())),
       SettingField(section: 'keychip', field: 'subnet', label: 'Subnet Mask', searchKeyword: kw, error: _subnetErr,
         child: TextBox(controller: _subnetCtrl, onChanged: (_) => _validate())),
-      SettingField(section: 'pcbid', field: 'serialNo', label: 'PCBID SerialNo', searchKeyword: kw, error: _pcbidErr,
-        child: TextBox(controller: _pcbidCtrl, onChanged: (_) => _validate())),
-      SwitchField(section: 'system', field: 'enable', label: 'Enable System', value: _sysEnable, onChanged: (v) => setState(() => _sysEnable = v), searchKeyword: kw),
-      if (_sysEnable) ...[
-        SwitchField(section: 'system', field: 'freeplay', label: 'Free Play', value: _freeplay, onChanged: (v) => setState(() => _freeplay = v), searchKeyword: kw),
-        SettingField(section: 'system', field: 'dipsw1', label: 'LAN Install', searchKeyword: kw,
-          child: ComboBox<int>(value: _dipsw1, items: const [ComboBoxItem(value: 1, child: Text('Server (1)')), ComboBoxItem(value: 0, child: Text('Client (0)'))],
-            onChanged: (v) => setState(() => _dipsw1 = v!))),
-        SettingField(section: 'system', field: 'dipsw2', label: 'Monitor', searchKeyword: kw,
-          child: ComboBox<int>(value: _dipsw2, items: const [ComboBoxItem(value: 0, child: Text('120 FPS')), ComboBoxItem(value: 1, child: Text('60 FPS'))],
-            onChanged: (v) => setState(() => _dipsw2 = v!))),
-        SettingField(section: 'system', field: 'dipsw3', label: 'Cab Type', searchKeyword: kw,
-          child: ComboBox<int>(value: _dipsw3, items: const [ComboBoxItem(value: 0, child: Text('SP')), ComboBoxItem(value: 1, child: Text('CVT'))],
-            onChanged: (v) => setState(() => _dipsw3 = v!))),
+      if (_showPlatformId)
+        SettingField(section: 'keychip', field: 'platformId', label: 'Platform ID', searchKeyword: kw,
+          child: TextBox(controller: _platformIdCtrl, placeholder: 'ACA1')),
+      if (_showRegion)
+        SettingField(section: 'keychip', field: 'region', label: 'Region', searchKeyword: kw,
+          child: SizedBox(width: 160, child: ComboBox<int>(value: _region,
+            items: const [ComboBoxItem(value: 1, child: Text('1: JPN')), ComboBoxItem(value: 4, child: Text('4: EXP'))],
+            onChanged: (v) => setState(() => _region = v!)))),
+      if (_showBilling) ...[ // cxb: 计费证书
+        SettingField(section: 'keychip', field: 'billingCa', label: 'Billing CA Path', searchKeyword: kw,
+          child: TextBox(controller: _billingCaCtrl, placeholder: '../DEVICE/ca.crt')),
+        SettingField(section: 'keychip', field: 'billingPub', label: 'Billing Public Key Path', searchKeyword: kw,
+          child: TextBox(controller: _billingPubCtrl, placeholder: '../DEVICE/billing.pub')),
+        SettingField(section: 'keychip', field: 'billingType', label: 'Billing Type', searchKeyword: kw,
+          child: SizedBox(width: 160, child: NumberBox<int>(value: _billingType,
+            onChanged: (v) { if (v != null) setState(() => _billingType = v); }, min: 0, max: 3,
+            mode: SpinButtonPlacementMode.inline))),
       ],
     ]);
   }

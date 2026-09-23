@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import '../shared/bridge/revealer_ffi.dart';
+import '../shared/bridge/rust_io_ffi.dart';
 import 'shmem_ptr.dart'; // 导入解耦的映射表
 
 // --- 数据模型 ---
@@ -199,7 +199,7 @@ class GoRevealerBridge {
     if (_running) await stop();
 
     // 传入根据映射表生成的动态 config
-    final result = RevealerFfi.instance.start(config.toJson(), (Map data) {
+    final result = RustIoFfi.instance.start(config.toJson(), (Map data) {
       try {
         instance._ctrl.add(RevealerPatch.fromJson(data.cast<String, dynamic>()));
       } catch (e) {
@@ -220,7 +220,7 @@ class GoRevealerBridge {
     if (!_running) return;
     _running = false;
 
-    RevealerFfi.instance.stop();
+    RustIoFfi.instance.stop();
     debugPrint('[Bridge] stop');
   }
 

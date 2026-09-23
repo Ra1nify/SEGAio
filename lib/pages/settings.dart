@@ -176,6 +176,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 leading: const Icon(FluentIcons.color),
                 title: Text(loc.themeMode),
                 trailing: SizedBox(width: 160, child: ComboBox<ThemeMode>(
+                  isExpanded: true,
                   value: widget.currentThemeMode,
                   items: [
                     ComboBoxItem(value: ThemeMode.system, child: Text(loc.systemMode)),
@@ -190,6 +191,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 leading: const Icon(FluentIcons.locale_language),
                 title: Text(loc.language),
                 trailing: SizedBox(width: 160, child: ComboBox<Locale>(
+                  isExpanded: true,
                   value: currentLocale,
                   items: const [
                     ComboBoxItem(value: Locale('zh'), child: Text('简体中文')),
@@ -204,6 +206,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 leading: const Icon(FluentIcons.cube_shape),
                 title: const Text('材质'),
                 trailing: SizedBox(width: 160, child: ComboBox<flutter_acrylic.WindowEffect>(
+                  isExpanded: true,
                   value: widget.currentWindowEffect,
                   items: const [
                     ComboBoxItem(value: flutter_acrylic.WindowEffect.acrylic, child: Text('亚克力')),
