@@ -19,10 +19,27 @@ class RevealerOptionBar extends StatefulWidget {
 }
 
 class _RevealerOptionBarState extends State<RevealerOptionBar> {
+  // Major 下拉 = 种类 (variety): value 为小写 id, 显示文本为 label。
+  static const List<(String, String)> _varieties = [
+    ('chusan', 'Chusan'),
+    ('chuni', 'Chuni'),
+    ('mu3', 'Mu3'),
+    ('mai2', 'Mai2'),
+  ];
+
+  // 品种 -> 家族 (majorType) 映射, Rust 侧按家族名分发。
+  static const Map<String, String> _familyOf = {
+    'chusan': 'Chusan',
+    'chuni': 'Chusan',
+    'mu3': 'Mu3',
+    'mai2': 'Mai2',
+  };
+
   static const Map<String, List<String>> _catalogue = {
-    'Chusan': ['Rustnithm', 'Laverita', 'YubiDeck', 'Tasoller', 'Tasoller+', 'CUSTOM'],
-    'Mu3':    ['Yuangeki', 'Ontroller', 'CUSTOM'],
-    'Mai2':   ['ADX', 'NDX', 'Maitroller', 'CUSTOM'],
+    'chusan': ['Rustnithm', 'LaveritaV3', 'TasollerV1', 'TasollerV2', 'TasollerPlus', 'Yubideck'],
+    'chuni':  ['LaveritaV2', 'LaveritaV3', 'TasollerV1', 'TasollerV2', 'TasollerPlus'],
+    'mu3':    ['Yuangeki', 'Ontroller'],
+    'mai2':   ['ADX', 'NDX', 'Maitroller'],
   };
 
   static const _debugColors = [
@@ -31,15 +48,13 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
     Color(0xFFFFD500),
   ];
 
-  String _major      = 'Chusan';
+  String _variety    = 'chusan';
   String _minor      = 'Rustnithm';
   bool   _running    = false;
   int    _debugLevel = 0;
 
-  final TextEditingController _freqCtrl   = TextEditingController(text: '100');
-  final TextEditingController _customCtrl = TextEditingController();
+  final TextEditingController _freqCtrl = TextEditingController(text: '100');
 
-  bool get _isCustom => _minor == 'CUSTOM';
   bool get _isLocked => _running;
 
   RevealerConfig _buildConfig() {
@@ -47,9 +62,9 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
     final int safeHz = hz > 0 ? hz : 1;
 
     return RevealerConfig(
-      majorType:      _major,
+      variety:        _variety,
+      majorType:      _familyOf[_variety] ?? _variety,
       minorType:      _minor,
-      rawSharedMem:   _isCustom ? _customCtrl.text.trim() : '',
       pollIntervalMs: (1000 / safeHz).round(),
       debugLevel:     _debugLevel,
     );
@@ -69,7 +84,7 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
   }
 
   void _setMajor(String v) {
-    _major = v;
+    _variety = v;
     _minor = _catalogue[v]!.first;
     _triggerUpdate();
   }
@@ -97,7 +112,6 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
   @override
   void dispose() {
     _freqCtrl.dispose();
-    _customCtrl.dispose();
     super.dispose();
   }
 
@@ -131,9 +145,9 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
         SizedBox(
           width: 100,
           child: ComboBox<String>(
-            value: _major,
-            items: _catalogue.keys
-                .map((e) => ComboBoxItem(value: e, child: Text(e)))
+            value: _variety,
+            items: _varieties
+                .map((e) => ComboBoxItem(value: e.$1, child: Text(e.$2)))
                 .toList(),
             onChanged: _isLocked ? null : (v) { if (v != null) _setMajor(v); },
           ),
@@ -144,27 +158,13 @@ class _RevealerOptionBarState extends State<RevealerOptionBar> {
           width: 130,
           child: ComboBox<String>(
             value: _minor,
-            items: _catalogue[_major]!
+            items: _catalogue[_variety]!
                 .map((e) => ComboBoxItem(value: e, child: Text(e)))
                 .toList(),
             onChanged: _isLocked ? null : (v) { if (v != null) _setMinor(v); },
           ),
         ),
         const SizedBox(width: 12),
-
-        if (_isCustom) ...[
-          SizedBox(
-            width: 316,
-            child: TextBox(
-              enabled:     !_isLocked,
-              controller:  _customCtrl,
-              placeholder: 'Enter Shared Memory Name…',
-              onChanged:   (_) => widget.onConfigChange(_buildConfig()),
-              onSubmitted: (_) => _triggerUpdate(),
-            ),
-          ),
-          const SizedBox(width: 12),
-        ],
 
         const Spacer(),
 

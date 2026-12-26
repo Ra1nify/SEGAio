@@ -218,6 +218,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Folder'**
   String get openFolder;
+
+  /// No description provided for @launcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Launcher'**
+  String get launcher;
+
+  /// No description provided for @revealer.
+  ///
+  /// In en, this message translates to:
+  /// **'Revealer'**
+  String get revealer;
+
+  /// No description provided for @windowMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Window Material'**
+  String get windowMaterial;
+
+  /// No description provided for @materialAcrylic.
+  ///
+  /// In en, this message translates to:
+  /// **'Acrylic'**
+  String get materialAcrylic;
+
+  /// No description provided for @materialMica.
+  ///
+  /// In en, this message translates to:
+  /// **'Mica'**
+  String get materialMica;
+
+  /// No description provided for @materialTabbed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mica Alt / Tabbed'**
+  String get materialTabbed;
+
+  /// No description provided for @dataStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Storage'**
+  String get dataStorage;
+
+  /// No description provided for @dataStorageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Application runtime data, config cache, and segatools saves'**
+  String get dataStorageDesc;
+
+  /// No description provided for @segatoolsVersionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'segatools Version'**
+  String get segatoolsVersionTitle;
+
+  /// No description provided for @noData.
+  ///
+  /// In en, this message translates to:
+  /// **'No Data'**
+  String get noData;
+
+  /// No description provided for @onlineUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Online Update'**
+  String get onlineUpdate;
+
+  /// No description provided for @localUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Update'**
+  String get localUpdate;
+
+  /// No description provided for @reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset;
+
+  /// No description provided for @launchBehavior.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Behavior'**
+  String get launchBehavior;
+
+  /// No description provided for @silentLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Launch'**
+  String get silentLaunch;
+
+  /// No description provided for @autoRevealer.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Revealer Alongside'**
+  String get autoRevealer;
+
+  /// No description provided for @launchConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Confirmation'**
+  String get launchConfirmTitle;
+
+  /// No description provided for @launchConfirmBat.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Script'**
+  String get launchConfirmBat;
+
+  /// No description provided for @launchConfirmRevealer.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start Revealer (starts reading after 30 seconds and switches to the Revealer page)'**
+  String get launchConfirmRevealer;
+
+  /// No description provided for @launchConfirmSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent launch (don\'t show this confirmation again)'**
+  String get launchConfirmSilent;
+
+  /// No description provided for @revealerMatchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not match Revealer type from IO DLL file name; Revealer will not be started this time'**
+  String get revealerMatchFailed;
+
+  /// No description provided for @launchCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get launchCancelled;
 }
 
 class _AppLocalizationsDelegate

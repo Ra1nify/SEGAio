@@ -210,16 +210,34 @@ class Mai2Painter extends CustomPainter {
 
     canvas.saveLayer(bounds, Paint());
 
-    for (int i = 0; i < adPaths.length; i++) fillBlock(adPaths[i], adActv[i]);
-    for (int i = 0; i < bPaths.length;  i++) fillBlock(bPaths[i],  bActv[i]);
+    for (int i = 0; i < adPaths.length; i++) {
+      fillBlock(adPaths[i], adActv[i]);
+    }
+    for (int i = 0; i < bPaths.length;  i++) {
+      fillBlock(bPaths[i],  bActv[i]);
+    }
     canvas.drawPath(sunShape, clearF);
-    for (int i = 0; i < cPaths.length;  i++) fillBlock(cPaths[i],  cActv[i]);
-    for (final p in adPaths) canvas.drawPath(p, clearS);
-    for (final p in bPaths)  canvas.drawPath(p, clearS);
-    for (final p in cPaths)  canvas.drawPath(p, clearS);
-    for (final p in ePaths)  canvas.drawPath(p, clearF);
-    for (int i = 0; i < ePaths.length;  i++) fillBlock(ePaths[i],  eActv[i]);
-    for (final p in ePaths)  canvas.drawPath(p, clearS);
+    for (int i = 0; i < cPaths.length;  i++) {
+      fillBlock(cPaths[i],  cActv[i]);
+    }
+    for (final p in adPaths) {
+      canvas.drawPath(p, clearS);
+    }
+    for (final p in bPaths) {
+      canvas.drawPath(p, clearS);
+    }
+    for (final p in cPaths) {
+      canvas.drawPath(p, clearS);
+    }
+    for (final p in ePaths) {
+      canvas.drawPath(p, clearF);
+    }
+    for (int i = 0; i < ePaths.length;  i++) {
+      fillBlock(ePaths[i],  eActv[i]);
+    }
+    for (final p in ePaths) {
+      canvas.drawPath(p, clearS);
+    }
 
     canvas.restore();
 
@@ -260,7 +278,7 @@ class Mai2Painter extends CustomPainter {
         text: text,
         style: TextStyle(
           color:      _labelColor(active),
-          fontSize:   size.clamp(5.0, 40.0),
+          fontSize:   size.clamp(8.0, 40.0),
           fontWeight: FontWeight.w700,
           height:     1.0,
         ),

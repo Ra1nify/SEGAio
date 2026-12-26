@@ -3,12 +3,16 @@ use super::{ChusanData, ChusanParser};
 pub struct YubideckParser;
 
 impl ChusanParser for YubideckParser {
+    fn required_len(&self) -> usize {
+        45
+    }
+
     fn get_name(&self) -> &'static str {
         "Yubideck"
     }
 
     fn parse(&self, raw: &[u8]) -> ChusanData {
-        if raw.len() < 45 {
+        if raw.len() < self.required_len() {
             return ChusanData::default();
         }
 

@@ -7,7 +7,11 @@ import '../setting_field.dart';
 class PcbidSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
-  const PcbidSection({super.key, required this.projectPath, this.searchKeyword = ''});
+  const PcbidSection({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+  });
   @override
   State<PcbidSection> createState() => _PcbidSectionState();
 }
@@ -18,9 +22,16 @@ class _PcbidSectionState extends State<PcbidSection> implements ConfigSection {
   String? _err;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
-  void dispose() { _serialNoCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _serialNoCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -28,12 +39,16 @@ class _PcbidSectionState extends State<PcbidSection> implements ConfigSection {
       final s = (await IniReader.load(widget.projectPath))?.section('pcbid');
       if (s != null) _serialNoCtrl.text = s.getString('serialNo');
       _validate();
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _validate() {
     setState(() {
-      _err = !RegExp(r'^[A-Z0-9]+$').hasMatch(_serialNoCtrl.text) ? 'Invalid PCBID' : null;
+      _err = !RegExp(r'^[A-Z0-9]+$').hasMatch(_serialNoCtrl.text)
+          ? 'Invalid PCBID'
+          : null;
     });
   }
 
@@ -41,13 +56,22 @@ class _PcbidSectionState extends State<PcbidSection> implements ConfigSection {
   void reloadData() => _load();
 
   @override
-  Map<String, Map<String, String>> getConfigData() => { 'pcbid': { 'serialNo': _serialNoCtrl.text } };
+  Map<String, Map<String, String>> getConfigData() => {
+    'pcbid': {'serialNo': _serialNoCtrl.text},
+  };
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    return SettingField(section: 'pcbid', field: 'serialNo', label: 'PCBID SerialNo', searchKeyword: kw, error: _err,
-      child: TextBox(controller: _serialNoCtrl, onChanged: (_) => _validate()));
+    return SettingField(
+      projectPath: widget.projectPath,
+      section: 'pcbid',
+      field: 'serialNo',
+      label: 'PCBID SerialNo',
+      searchKeyword: kw,
+      error: _err,
+      child: TextBox(controller: _serialNoCtrl, onChanged: (_) => _validate()),
+    );
   }
 }

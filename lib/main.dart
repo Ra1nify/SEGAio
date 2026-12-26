@@ -1,16 +1,19 @@
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as flutter_acrylic;
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter/foundation.dart';
 
-import 'shared/app_paths.dart';
-
 import 'pages/launcher.dart';
 import 'pages/settings.dart';
 import 'pages/config.dart';
 import 'revealer/init.dart';
+import 'revealer/inject.dart';
+import 'services/app_settings.dart';
+import 'services/segatools_updater.dart';
+import 'services/chuniio_rs_updater.dart';
+import 'shared/project_store.dart';
 import 'l10n/generated/app_localizations.dart';
 
 /// 自定义滚动行为 — 禁用所有滚动条渲染
@@ -26,10 +29,10 @@ void main() async {
   await windowManager.ensureInitialized();
   await windowManager.setMinimumSize(const Size(720, 480));
 
-  final saved = await _loadSettings();
-  final themeMode = saved.$1;
-  final windowEffect = saved.$2;
-  final locale = saved.$3;
+  final saved = await AppSettings.load();
+  final themeMode = saved.themeMode;
+  final windowEffect = saved.windowEffect;
+  final locale = saved.locale;
   final isDark = themeMode == ThemeMode.system
       ? PlatformDispatcher.instance.platformBrightness == Brightness.dark
       : themeMode == ThemeMode.dark;
@@ -48,49 +51,6 @@ void main() async {
     initialWindowEffect: windowEffect,
     initialLocale: locale,
   ));
-}
-
-Future<(ThemeMode, flutter_acrylic.WindowEffect, Locale)> _loadSettings() async {
-  try {
-    final file = File(await AppPaths.settingsFile);
-    if (await file.exists()) {
-      final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      final themeMode = ThemeMode.values.firstWhere(
-            (e) => e.toString() == 'ThemeMode.${data['themeMode']}',
-        orElse: () => ThemeMode.system,
-      );
-      final effect = flutter_acrylic.WindowEffect.values.firstWhere(
-            (e) => e.name == data['windowEffect'],
-        orElse: () => flutter_acrylic.WindowEffect.mica,
-      );
-      Locale? locale;
-      final langStr = data['language'] as String?;
-      if (langStr != null) {
-        final parts = langStr.split('_');
-        locale = Locale(parts.first, parts.length > 1 ? parts.last : null);
-      }
-      return (themeMode, effect, locale ?? const Locale('zh'));
-    }
-  } catch (_) {}
-  return (ThemeMode.system, flutter_acrylic.WindowEffect.mica, const Locale('zh'));
-}
-
-Future<void> _saveSettings({
-  required ThemeMode themeMode,
-  required flutter_acrylic.WindowEffect windowEffect,
-  required Locale locale,
-}) async {
-  try {
-    final file = File(await AppPaths.settingsFile);
-    final langStr = locale.countryCode != null
-        ? '${locale.languageCode}_${locale.countryCode}'
-        : locale.languageCode;
-    await file.writeAsString(jsonEncode({
-      'themeMode': themeMode.name,
-      'windowEffect': windowEffect.name,
-      'language': langStr,
-    }));
-  } catch (_) {}
 }
 
 const Color _fluentAccent = Color(0xFF0078D4);
@@ -135,21 +95,31 @@ class _MyAppState extends State<MyApp> {
     _windowEffect = widget.initialWindowEffect;
   }
 
+  // 先 load 再改字段存回，避免裸 AppSettings() 把 silentLaunch /
+  // autoRevealer 等未由本页持有的键以默认值覆盖。
+  Future<void> _saveSettings() async {
+    final s = await AppSettings.load();
+    s.themeMode = _themeMode;
+    s.windowEffect = _windowEffect;
+    s.locale = _locale;
+    await s.save();
+  }
+
   void setLocale(Locale locale) async {
     setState(() => _locale = locale);
-    _saveSettings(themeMode: _themeMode, windowEffect: _windowEffect, locale: locale);
+    await _saveSettings();
   }
 
   void setThemeMode(ThemeMode mode) async {
     setState(() => _themeMode = mode);
     await _applyWindowEffect();
-    _saveSettings(themeMode: _themeMode, windowEffect: _windowEffect, locale: _locale);
+    await _saveSettings();
   }
 
   void setWindowEffect(flutter_acrylic.WindowEffect effect) async {
     setState(() => _windowEffect = effect);
     await _applyWindowEffect();
-    _saveSettings(themeMode: _themeMode, windowEffect: _windowEffect, locale: _locale);
+    await _saveSettings();
   }
 
   Future<void> _applyWindowEffect() async {
@@ -205,6 +175,7 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
+  // 默认打开设置页（NavigationPane 计数含 footer，3=Settings 页）
   int _currentIndex = 3;
 
   void _navigateTo(int index) {
@@ -215,8 +186,11 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
 
-    return NavigationView(
-      pane: NavigationPane(
+    return Column(
+      children: [
+        Expanded(
+          child: NavigationView(
+            pane: NavigationPane(
         selected: _currentIndex,
         onChanged: _navigateTo,
         displayMode: PaneDisplayMode.auto,
@@ -228,7 +202,7 @@ class _MainNavigationState extends State<MainNavigation> {
         items: [
           PaneItem(
             icon: const Icon(FluentIcons.home),
-            title: const Text('Launcher'),
+            title: Text(loc.launcher),
             body: LauncherPage(onNavigate: (i) => _navigateTo(i)),
           ),
           PaneItem(
@@ -240,7 +214,7 @@ class _MainNavigationState extends State<MainNavigation> {
           PaneItem(
             key: const ValueKey('revealer'),
             icon: const Icon(FluentIcons.view_all),
-            title: const Text('Revealer'),
+            title: Text(loc.revealer),
             body: const RevealerPage(),
           ),
         ],
@@ -257,6 +231,163 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ),
           PaneItemSeparator(),
+            ],
+            ),
+          ),
+        ),
+        _StatusBar(
+          onGoSegatools: () => _navigateTo(3),
+          onGoConfig: () => _navigateTo(1),
+        ),
+      ],
+    );
+  }
+}
+
+/// 底部状态栏：segatools / chuniio-rs 版本（含新版提示）、项目数、Revealer 状态。
+class _StatusBar extends StatefulWidget {
+  final VoidCallback onGoSegatools;
+  final VoidCallback onGoConfig;
+
+  const _StatusBar({
+    required this.onGoSegatools,
+    required this.onGoConfig,
+  });
+
+  @override
+  State<_StatusBar> createState() => _StatusBarState();
+}
+
+class _StatusBarState extends State<_StatusBar> {
+  final ProjectStore _store = ProjectStore.instance;
+  String? _segatoolsVersion;
+  String? _segatoolsTag;
+  bool _segatoolsHasUpdate = false;
+  String? _chuniioVersion;
+  bool _chuniioHasUpdate = false;
+  bool _revealerRunning = false;
+  Timer? _revealerTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_onStoreChanged);
+    _store.load();
+    _revealerRunning = GoRevealerBridge.instance.isRunning;
+    _revealerTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final running = GoRevealerBridge.instance.isRunning;
+      if (running != _revealerRunning && mounted) {
+        setState(() => _revealerRunning = running);
+      }
+    });
+    _loadVersions();
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_onStoreChanged);
+    _revealerTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  Future<void> _loadVersions() async {
+    final settings = await AppSettings.load();
+    if (!mounted) return;
+    setState(() {
+      _segatoolsVersion = settings.segatoolsVersion;
+      _segatoolsTag = settings.segatoolsTag;
+    });
+
+    // segatools 新版检查：已存 tag 为 null 时不显示新版。
+    try {
+      final latest = await SegatoolsUpdater.fetchLatestTag();
+      if (!mounted) return;
+      if (latest != null &&
+          _segatoolsTag != null &&
+          latest != _segatoolsTag) {
+        setState(() => _segatoolsHasUpdate = true);
+      }
+    } catch (_) {}
+
+    // chuniio-rs：已存版本兜底 + 更新检查。
+    try {
+      final saved = await ChuniioRsUpdater.savedVersion();
+      if (!mounted) return;
+      setState(() => _chuniioVersion = saved);
+      final result = await ChuniioRsUpdater.checkUpdate();
+      if (!mounted) return;
+      setState(() {
+        _chuniioVersion = result.current ?? saved;
+        _chuniioHasUpdate = result.hasUpdate;
+      });
+    } catch (_) {
+      try {
+        final saved = await ChuniioRsUpdater.savedVersion();
+        if (mounted) setState(() => _chuniioVersion = saved);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final caption = theme.typography.caption;
+    final borderColor =
+        (caption?.color ?? Colors.grey).withValues(alpha: 0.25);
+    final segatoolsText = 'segatools: ${_segatoolsVersion ?? '未下载'}';
+    final chuniioText =
+        'chuniio-rs: ${_chuniioVersion ?? '未下载'}${_chuniioHasUpdate ? ' ·有新版' : ''}';
+
+    return Container(
+      height: 28,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        border: Border(
+          top: BorderSide(color: borderColor),
+        ),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onGoSegatools,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(segatoolsText, style: caption),
+                if (_segatoolsHasUpdate)
+                  Text(
+                    ' ·有新版',
+                    style: caption?.copyWith(color: Colors.orange),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onGoConfig,
+            child: Text(
+              chuniioText,
+              style: caption?.copyWith(
+                color: _chuniioHasUpdate ? Colors.red : caption.color,
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text('项目: ${_store.projects.length}', style: caption),
+          const SizedBox(width: 16),
+          Text(
+            'Revealer: ${_revealerRunning ? '读取中' : '已停止'}',
+            style: caption,
+          ),
         ],
       ),
     );

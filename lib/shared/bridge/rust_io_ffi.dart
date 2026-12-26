@@ -23,6 +23,8 @@ class RustIoFfi {
   }
   static final RustIoFfi instance = RustIoFfi._internal();
 
+  bool _available = false;
+
   late ffi.DynamicLibrary _lib;
   late _RustIoRegisterCallbackDart _registerCallback;
   late _RustIoStartDart _start;
@@ -52,14 +54,16 @@ class RustIoFfi {
           .lookup<ffi.NativeFunction<_FreeC>>('rust_io_free_string')
           .asFunction();
 
+      _available = true;
       debugPrint('[FFI] Native library loaded successfully.');
     } catch (e) {
+      _available = false;
       debugPrint('[FFI] Failed to load native library: $e');
-      rethrow;
     }
   }
 
   int start(Map config, Function(Map data) onData) {
+    if (!_available) return -1;
     _currCallable?.close();
     _currCallable = ffi.NativeCallable<NativeCallback>.listener((ffi.Pointer<Utf8> jsonPtr) {
       try {
@@ -85,6 +89,7 @@ class RustIoFfi {
   }
 
   int stop() {
+    if (!_available) return 0;
     final result = _stop();
     _currCallable?.close();
     _currCallable = null;

@@ -24,7 +24,6 @@ mod launcher;
 
 #[derive(Debug, Deserialize)]
 struct RevealerConfig {
-    #[allow(dead_code)]
     #[serde(rename = "majorType")]
     major_type: String,
     #[serde(rename = "minorType")]
@@ -161,12 +160,16 @@ fn start_inner(config: RevealerConfig) {
 }
 
 fn get_parser(minor_type: &str) -> Box<dyn ChusanParser> {
-    match minor_type {
-        "Rustnithm" => Box::new(chu::rustnithm::RustnithmParser),
-        "Laverita" => Box::new(chu::laverita_v3::LaveritaV3Parser),
-        "Yubideck" => Box::new(chu::yubideck::YubideckParser),
-        "Tasoller+" => Box::new(chu::tasoller_p::TasollerPlusParser),
-        "Tasoller" => Box::new(chu::tasoller_v2::TasollerV2Parser),
+    // Case-insensitive: Dart catalogue uses e.g. "Yubideck"/"Tasoller+",
+    // but tolerate any casing from config.
+    match minor_type.to_lowercase().as_str() {
+        "laverita" | "laveritav3" => Box::new(chu::laverita_v3::LaveritaV3Parser),
+        "laveritav2" => Box::new(chu::laverita_v2::LaveritaV2Parser),
+        "yubideck" => Box::new(chu::yubideck::YubideckParser),
+        "tasoller+" | "tasollerplus" => Box::new(chu::tasoller_p::TasollerPlusParser),
+        "tasoller" | "tasollerv2" => Box::new(chu::tasoller_v2::TasollerV2Parser),
+        "tasollerv1" => Box::new(chu::tasoller_v1::TasollerV1Parser),
+        "rustnithm" => Box::new(chu::rustnithm::RustnithmParser),
         _ => Box::new(chu::rustnithm::RustnithmParser),
     }
 }
@@ -192,7 +195,11 @@ fn push_to_dart(patch: RevealerPatch) {
 // Shared memory polling loop (equivalent to chusan.go)
 // ---------------------------------------------------------------------------
 
-const MAX_INPUT_SIZE: usize = 48;
+/// Upper bound on bytes read from shared memory in one poll. Only the
+/// exact length the active parser/dispatch needs is sliced each poll
+/// (`ChusanParser::required_len`, capped here) — never read past what
+/// the parser requires, as a smaller-than-expected mapping is possible.
+const MAX_INPUT_SIZE: usize = 512;
 
 #[allow(unused_assignments)]
 fn run_chusan_loop(config: RevealerConfig, stop_flag: Arc<AtomicBool>) {
@@ -204,6 +211,27 @@ fn run_chusan_loop(config: RevealerConfig, stop_flag: Arc<AtomicBool>) {
     let poll_duration = Duration::from_millis(poll_ms);
 
     let parser = get_parser(&config.minor_type);
+
+    // Dispatch by major type (case-insensitive). Mu3 = 4 raw bytes
+    // (LE int16 stick + LE uint16 button mask, passed through as-is);
+    // Mai2 = 5 raw bitmap bytes (passed through as-is). Everything else
+    // (Chusan and unknown majors) uses the Chusan parser pipeline.
+    #[derive(PartialEq)]
+    enum MajorKind {
+        Mu3,
+        Mai2,
+        Chusan,
+    }
+    let major_kind = match config.major_type.to_lowercase().as_str() {
+        "mu3" => MajorKind::Mu3,
+        "mai2" => MajorKind::Mai2,
+        _ => MajorKind::Chusan,
+    };
+    let read_len = match major_kind {
+        MajorKind::Mu3 => 4,
+        MajorKind::Mai2 => 5,
+        MajorKind::Chusan => parser.required_len().min(MAX_INPUT_SIZE),
+    };
 
     // Convert shared memory name to UTF-16
     let shmem_wide: Vec<u16> = config.shared_mem.encode_utf16().chain(std::iter::once(0)).collect();
@@ -263,8 +291,31 @@ fn run_chusan_loop(config: RevealerConfig, stop_flag: Arc<AtomicBool>) {
                 continue;
             }
 
-            // Read raw bytes from shared memory
-            let raw = std::slice::from_raw_parts(addr.Value as *const u8, MAX_INPUT_SIZE);
+            // Read exactly the bytes the active parser/dispatch needs.
+            let raw = std::slice::from_raw_parts(addr.Value as *const u8, read_len);
+
+            if major_kind != MajorKind::Chusan {
+                let n: usize = if major_kind == MajorKind::Mu3 { 4 } else { 5 };
+                let slice = &raw[..n];
+                let encoded = base64::engine::general_purpose::STANDARD.encode(slice);
+                let mut patch = RevealerPatch::default();
+                if major_kind == MajorKind::Mu3 {
+                    patch.mu3_raw = Some(encoded);
+                } else {
+                    patch.mai2_raw = Some(encoded);
+                }
+                if config.debug_level > 0 {
+                    let name = if major_kind == MajorKind::Mu3 { "Mu3" } else { "Mai2" };
+                    patch.hex_line = Some(format!(
+                        "[{}] {}",
+                        name,
+                        slice.iter().map(|b| format!("{:02X}", b)).collect::<String>()
+                    ));
+                }
+                push_to_dart(patch);
+                continue;
+            }
+
             let data = parser.parse(raw);
             let logic_bytes = data.serialize();
             let encoded = base64::engine::general_purpose::STANDARD.encode(&logic_bytes);

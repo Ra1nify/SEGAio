@@ -28,9 +28,18 @@ class _VfsSectionState extends State<VfsSection> implements ConfigSection {
   String? _amfsErr, _optionErr;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
-  void dispose() { _amfsCtrl.dispose(); _optionCtrl.dispose(); _appdataCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _amfsCtrl.dispose();
+    _optionCtrl.dispose();
+    _appdataCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -43,7 +52,9 @@ class _VfsSectionState extends State<VfsSection> implements ConfigSection {
         _appdataCtrl.text = vfs.getString('appdata');
       }
       _validate();
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -58,26 +69,44 @@ class _VfsSectionState extends State<VfsSection> implements ConfigSection {
 
   String? _checkDir(String pathStr, List<String> items) {
     if (pathStr.isEmpty) return "Can't be blank";
-    final full = p.isAbsolute(pathStr) ? pathStr : p.normalize(p.join(widget.projectPath, pathStr));
+    final full = p.isAbsolute(pathStr)
+        ? pathStr
+        : p.normalize(p.join(widget.projectPath, pathStr));
     final dir = Directory(full);
     if (!dir.existsSync()) return "Directory does not exist";
     try {
-      final names = dir.listSync().map((e) => p.basename(e.path).toLowerCase()).toList();
-      for (final item in items) { if (!names.contains(item.toLowerCase())) return "Missing: $item"; }
-    } catch (_) { return "Read failed"; }
+      final names = dir
+          .listSync()
+          .map((e) => p.basename(e.path).toLowerCase())
+          .toList();
+      for (final item in items) {
+        if (!names.contains(item.toLowerCase())) return "Missing: $item";
+      }
+    } catch (_) {
+      return "Read failed";
+    }
     return null;
   }
 
-  String _fmt(String picked) => widget.isGlobalRelative ? p.relative(picked, from: widget.projectPath) : p.normalize(picked);
+  String _fmt(String picked) => widget.isGlobalRelative
+      ? p.relative(picked, from: widget.projectPath)
+      : p.normalize(picked);
 
   Future<void> _pick(TextEditingController c) async {
     final sel = await FilePicker.getDirectoryPath();
-    if (sel != null) { c.text = _fmt(sel); _validate(); }
+    if (sel != null) {
+      c.text = _fmt(sel);
+      _validate();
+    }
   }
 
   @override
   Map<String, Map<String, String>> getConfigData() => {
-    'vfs': { 'amfs': _amfsCtrl.text, 'option': _optionCtrl.text, 'appdata': _appdataCtrl.text },
+    'vfs': {
+      'amfs': _amfsCtrl.text,
+      'option': _optionCtrl.text,
+      'appdata': _appdataCtrl.text,
+    },
   };
 
   @override
@@ -85,30 +114,83 @@ class _VfsSectionState extends State<VfsSection> implements ConfigSection {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
     const targets = ['AMFS Path', 'Option Path', 'AppData Path'];
-    if (kw.isNotEmpty && !targets.any((l) => l.toLowerCase().contains(kw.toLowerCase()))) return const SizedBox.shrink();
+    if (kw.isNotEmpty &&
+        !targets.any((l) => l.toLowerCase().contains(kw.toLowerCase()))) {
+      return const SizedBox.shrink();
+    }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SettingField(section: 'vfs', field: 'amfs', label: 'AMFS Path', searchKeyword: kw, error: _amfsErr,
-        child: Row(children: [
-          Expanded(child: TextBox(controller: _amfsCtrl, onChanged: (_) => _validate())),
-          const SizedBox(width: 8),
-          Button(child: const Icon(FluentIcons.folder_search), onPressed: () => _pick(_amfsCtrl)),
-        ]),
-      ),
-      SettingField(section: 'vfs', field: 'option', label: 'Option Path', searchKeyword: kw, error: _optionErr,
-        child: Row(children: [
-          Expanded(child: TextBox(controller: _optionCtrl, onChanged: (_) => _validate())),
-          const SizedBox(width: 8),
-          Button(child: const Icon(FluentIcons.folder_search), onPressed: () => _pick(_optionCtrl)),
-        ]),
-      ),
-      SettingField(section: 'vfs', field: 'appdata', label: 'AppData Path', searchKeyword: kw,
-        child: Row(children: [
-          Expanded(child: TextBox(controller: _appdataCtrl, onChanged: (_) => _validate())),
-          const SizedBox(width: 8),
-          Button(child: const Icon(FluentIcons.folder_search), onPressed: () => _pick(_appdataCtrl)),
-        ]),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingField(
+          projectPath: widget.projectPath,
+          section: 'vfs',
+          field: 'amfs',
+          label: 'AMFS Path',
+          searchKeyword: kw,
+          error: _amfsErr,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextBox(
+                  controller: _amfsCtrl,
+                  onChanged: (_) => _validate(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Button(
+                child: const Icon(FluentIcons.folder_search),
+                onPressed: () => _pick(_amfsCtrl),
+              ),
+            ],
+          ),
+        ),
+        SettingField(
+          projectPath: widget.projectPath,
+          section: 'vfs',
+          field: 'option',
+          label: 'Option Path',
+          searchKeyword: kw,
+          error: _optionErr,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextBox(
+                  controller: _optionCtrl,
+                  onChanged: (_) => _validate(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Button(
+                child: const Icon(FluentIcons.folder_search),
+                onPressed: () => _pick(_optionCtrl),
+              ),
+            ],
+          ),
+        ),
+        SettingField(
+          projectPath: widget.projectPath,
+          section: 'vfs',
+          field: 'appdata',
+          label: 'AppData Path',
+          searchKeyword: kw,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextBox(
+                  controller: _appdataCtrl,
+                  onChanged: (_) => _validate(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Button(
+                child: const Icon(FluentIcons.folder_search),
+                onPressed: () => _pick(_appdataCtrl),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

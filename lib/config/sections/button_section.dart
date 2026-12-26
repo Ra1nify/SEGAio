@@ -7,12 +7,17 @@ import '../setting_field.dart';
 class ButtonSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
-  const ButtonSection({super.key, required this.projectPath, this.searchKeyword = ''});
+  const ButtonSection({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+  });
   @override
   State<ButtonSection> createState() => _ButtonSectionState();
 }
 
-class _ButtonSectionState extends State<ButtonSection> implements ConfigSection {
+class _ButtonSectionState extends State<ButtonSection>
+    implements ConfigSection {
   bool _loading = true, _enable = true;
   final Map<String, TextEditingController> _btnCtrl = {};
 
@@ -20,13 +25,20 @@ class _ButtonSectionState extends State<ButtonSection> implements ConfigSection 
   void initState() {
     super.initState();
     for (final p in ['p1', 'p2']) {
-      for (int i = 1; i <= 9; i++) _btnCtrl['${p}Btn$i'] = TextEditingController();
+      for (int i = 1; i <= 9; i++) {
+        _btnCtrl['${p}Btn$i'] = TextEditingController();
+      }
     }
     _load();
   }
 
   @override
-  void dispose() { for (final c in _btnCtrl.values) c.dispose(); super.dispose(); }
+  void dispose() {
+    for (final c in _btnCtrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -39,7 +51,9 @@ class _ButtonSectionState extends State<ButtonSection> implements ConfigSection 
           if (v != null && v.isNotEmpty) e.value.text = v;
         }
       }
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -56,20 +70,41 @@ class _ButtonSectionState extends State<ButtonSection> implements ConfigSection 
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    if (kw.isNotEmpty && !'button key'.contains(kw.toLowerCase())) return const SizedBox.shrink();
+    if (kw.isNotEmpty && !'button key'.contains(kw.toLowerCase())) {
+      return const SizedBox.shrink();
+    }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SwitchField(section: 'button', field: 'enable', label: 'Enable Custom Buttons', value: _enable,
-        onChanged: (v) => setState(() => _enable = v), searchKeyword: kw),
-      for (final p in ['p1', 'p2'])
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p == 'p1' ? 'Player 1' : 'Player 2', style: const TextStyle(fontWeight: FontWeight.w600)),
-            for (int i = 1; i <= 9; i++)
-              VkKeyRow(label: 'Btn $i${i == 9 ? ' (Select)' : ''}', controller: _btnCtrl['${p}Btn$i']!),
-          ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchField(
+          projectPath: widget.projectPath,
+          section: 'button',
+          field: 'enable',
+          label: 'Enable Custom Buttons',
+          value: _enable,
+          onChanged: (v) => setState(() => _enable = v),
+          searchKeyword: kw,
         ),
-    ]);
+        for (final p in ['p1', 'p2'])
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p == 'p1' ? 'Player 1' : 'Player 2',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                for (int i = 1; i <= 9; i++)
+                  VkKeyRow(
+                    label: 'Btn $i${i == 9 ? ' (Select)' : ''}',
+                    controller: _btnCtrl['${p}Btn$i']!,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }

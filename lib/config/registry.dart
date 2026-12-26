@@ -263,7 +263,8 @@ List<GameType> _buildGameTypes() {
       launchCmds: [_game('inject.exe', ['-d', '-k', 'divahook.dll', 'diva.exe'])],
       sections: [
         _vfs, _aime, _dns, _netenv, _gpio, _keychip, _pcbid, _touch, _gfx,
-        _aimeio, _divaio, _io3, _slider, _buttons,
+        _printer, _aimeio, _divaio, _io3, _slider, _buttons, _keyboard,
+        _xinput, _dinput,
       ],
     ),
     GameType(

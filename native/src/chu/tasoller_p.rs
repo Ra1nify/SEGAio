@@ -3,12 +3,16 @@ use super::{ChusanData, ChusanParser};
 pub struct TasollerPlusParser;
 
 impl ChusanParser for TasollerPlusParser {
+    fn required_len(&self) -> usize {
+        36
+    }
+
     fn get_name(&self) -> &'static str {
         "TasollerPlus"
     }
 
     fn parse(&self, raw: &[u8]) -> ChusanData {
-        if raw.len() < 36 {
+        if raw.len() < self.required_len() {
             return ChusanData::default();
         }
 

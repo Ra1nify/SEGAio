@@ -44,7 +44,7 @@ class TtydPage extends StatelessWidget {
               Text(
                 'DEBUG TERMINAL – HEX MIRROR',
                 style: TextStyle(
-                  fontSize:      9,
+                  fontSize:      11,
                   fontWeight:    FontWeight.w600,
                   color:         isDark ? Colors.grey[100] : Colors.grey[120],
                   letterSpacing: 0.5,
@@ -55,7 +55,7 @@ class TtydPage extends StatelessWidget {
               Text(
                 'LINES: ${display.length}',
                 style: TextStyle(
-                  fontSize:   9,
+                  fontSize:   11,
                   color:      isDark ? Colors.grey[120] : Colors.grey[140],
                   fontFamily: 'Consolas',
                 ),

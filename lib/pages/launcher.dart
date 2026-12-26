@@ -3,9 +3,14 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:path/path.dart' as p;
 import '../shared/project.dart';
-import '../shared/database.dart';
+import '../shared/project_store.dart';
 import '../config/registry.dart';
 import '../shared/bridge/launcher_ffi.dart';
+import '../shared/launch_scripts.dart';
+import '../services/app_settings.dart';
+import '../revealer/inject.dart';
+import '../revealer/minor_match.dart';
+import '../l10n/generated/app_localizations.dart';
 
 /// 单个启动实例的运行状态（主屏/副屏各一个）
 class _RunState {
@@ -16,6 +21,10 @@ class _RunState {
   final String label;  // 'MAIN' / 'SAT'
   int nativeId = 0;    // Rust launcher 实例 id
   Timer? pollTimer;
+  Timer? revealerTimer;
+  Timer? navTimer;
+  bool navCancelled = false;
+  bool revealerPending = false;
   bool launched = false;
   bool cmdExited = false;
   bool gameSeen = false;
@@ -40,6 +49,12 @@ class _RunState {
 
   void dispose() {
     stopPolling();
+    revealerTimer?.cancel();
+    revealerTimer = null;
+    navTimer?.cancel();
+    navTimer = null;
+    navCancelled = true;
+    revealerPending = false;
     if (nativeId > 0) LauncherFfi.instance.stop(nativeId);
   }
 
@@ -62,17 +77,28 @@ class LauncherPage extends StatefulWidget {
 }
 
 class LauncherPageState extends State<LauncherPage> {
+  final ProjectStore _store = ProjectStore.instance;
   List<Project> _projects = [];
   final Map<String, _RunState> _runs = {};
+  // 缓存 AppSettings 实例本身（load 带缓存返回同一实例）：设置页就地改字段后，
+  // 本页重建时读到的即是最新全局值，无需等 store 通知。
+  AppSettings? _globalSettings;
+  bool get _globalSilent => _globalSettings?.silentLaunch ?? false;
+  bool get _globalAutoRevealer => _globalSettings?.autoRevealer ?? false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _store.addListener(_onStoreChanged);
+    _store.load();
+    // store 可能已被其他页加载（load 幂等不再通知），先同步一次现有列表。
+    _projects = List<Project>.of(_store.projects);
+    _loadGlobalSettings();
   }
 
   @override
   void dispose() {
+    _store.removeListener(_onStoreChanged);
     for (final rs in _runs.values) {
       rs.dispose();
     }
@@ -80,10 +106,18 @@ class LauncherPageState extends State<LauncherPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final loaded = await JsonDbService.loadProjects();
+  void _onStoreChanged() {
     if (!mounted) return;
-    setState(() => _projects = loaded);
+    setState(() => _projects = List<Project>.of(_store.projects));
+    // 全局开关可能已在设置页切换：AppSettings.load() 带缓存返回同一实例，
+    // 顺带 reload 一次即可拿到最新字段。
+    _loadGlobalSettings();
+  }
+
+  Future<void> _loadGlobalSettings() async {
+    final s = await AppSettings.load();
+    if (!mounted) return;
+    setState(() => _globalSettings = s);
   }
 
   GameType? _gtOf(Project p) => findGameTypeById(p.type);
@@ -103,18 +137,38 @@ class LauncherPageState extends State<LauncherPage> {
     return bats;
   }
 
+  /// 确保主 bat 存在：优先用已有的 launch.bat / launch_terminal.bat，
+  /// 都没有时按 registry 生成内容写入 launch.bat（不覆盖已有文件）。
+  Future<String> _ensureMainBat(Project project,
+      {void Function(String)? log}) async {
+    for (final name in ['launch.bat', 'launch_terminal.bat']) {
+      final f = File(p.join(project.path, name));
+      if (await f.exists()) return f.path;
+    }
+    final target = File(p.join(project.path, 'launch.bat'));
+    if (!await target.exists()) {
+      await target.writeAsString(
+          LaunchScripts.getBatContent(project.type, project.path));
+      log?.call('[generated launch.bat from registry: ${target.path}]');
+    }
+    return target.path;
+  }
+
   // ─────────────────────────────────────────────
   // 启动：Rust 隐藏窗口执行模板 bat（不改文件，stdin=nul 使 pause 立即通过）
   // ─────────────────────────────────────────────
-  Future<void> _launch(Project project, String key, String batPath, String label) async {
+  /// 返回 true 表示本次真正启动成功（nativeId>0）。
+  Future<bool> _launch(Project project, String key, String batPath, String label,
+      {String? extraLog}) async {
     final existing = _runs[key];
-    if (existing != null && !existing.cmdExited && existing.launchError == null) return;
+    if (existing != null && !existing.cmdExited && existing.launchError == null) return false;
 
     final rs = _RunState(project, key, label);
     _runs[key] = rs;
     setState(() {});
 
     rs.batName = p.basename(batPath);
+    if (extraLog != null) rs.addLog(extraLog);
     rs.addLog('> $batPath');
 
     final nativeId = LauncherFfi.instance.start(
@@ -140,11 +194,12 @@ class LauncherPageState extends State<LauncherPage> {
       rs.launchError = 'native launcher start failed';
       rs.launched = true;
       if (mounted) setState(() {});
-      return;
+      return false;
     }
     rs.nativeId = nativeId;
     rs.launched = true;
     _startPolling(rs);
+    return true;
   }
 
   // ─────────────────────────────────────────────
@@ -170,6 +225,12 @@ class LauncherPageState extends State<LauncherPage> {
       } else if (rs.gameSeen) {
         // 游戏已退出 → 清理 daemon，回到 Idle
         rs.gameAlive = false;
+        rs.revealerTimer?.cancel();
+        rs.navTimer?.cancel();
+        rs.navTimer = null;
+        rs.navCancelled = true;
+        rs.revealerPending = false;
+        GoRevealerBridge.instance.stop();
         await _cleanupDaemons(rs.project);
         rs.stopPolling();
         rs.addLog('[game exited, daemons cleaned]');
@@ -217,6 +278,12 @@ class LauncherPageState extends State<LauncherPage> {
       } catch (_) {}
     }
     await _cleanupDaemons(project);
+    rs.revealerTimer?.cancel();
+    rs.navTimer?.cancel();
+    rs.navTimer = null;
+    rs.navCancelled = true;
+    rs.revealerPending = false;
+    GoRevealerBridge.instance.stop();
     rs.dispose(); // 停 Rust 实例
     rs.gameAlive = false;
     rs.addLog('[stopped]');
@@ -228,15 +295,25 @@ class LauncherPageState extends State<LauncherPage> {
   // ─────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final theme = FluentTheme.of(context);
-
     return ScaffoldPage(
       header: PageHeader(title: const Text('Launcher')),
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       content: _projects.isEmpty
           ? Center(
-              child: Text('No configs found. Create one in Config Management first.',
-                  style: TextStyle(color: theme.typography.body?.color?.withValues(alpha: 0.6))))
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(FluentIcons.game, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('还没有配置'),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => widget.onNavigate?.call(1),
+                    child: const Text('创建第一个配置'),
+                  ),
+                ],
+              ),
+            )
           : ListView.builder(
               itemCount: _projects.length,
               itemBuilder: (context, index) {
@@ -248,6 +325,25 @@ class LauncherPageState extends State<LauncherPage> {
   }
 
   Widget _buildProjectCard(Project project) {
+    final effSilent = project.effectiveSilentLaunch(_globalSilent);
+    final effAuto = project.effectiveAutoRevealer(_globalAutoRevealer);
+    final badgeParts = <String>[];
+    if (effSilent != _globalSilent) {
+      badgeParts.add(project.silentLaunchOverride == true
+          ? '静默: 本项目开'
+          : '静默: 本项目关');
+    } else if (effSilent) {
+      badgeParts.add('静默: 全局开');
+    }
+    if (effAuto != _globalAutoRevealer) {
+      badgeParts.add(project.autoRevealerOverride == true
+          ? '伴随 Revealer: 本项目开'
+          : '伴随 Revealer: 本项目关');
+    } else if (effAuto) {
+      badgeParts.add('伴随 Revealer: 全局开');
+    }
+    final badgeText =
+        badgeParts.isEmpty ? null : badgeParts.join('  ·  ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
@@ -264,8 +360,18 @@ class LauncherPageState extends State<LauncherPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
             ),
+            if (badgeText != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(
+                  badgeText,
+                  style: FluentTheme.of(context).typography.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             const Divider(size: 1),
-            _buildInstanceRow(project, '${project.id}', 'MAIN', 'main'),
+            _buildInstanceRow(project, project.id, 'MAIN', 'main'),
             if (_hasSatellite(project)) ...[
               const Divider(size: 1),
               _buildInstanceRow(project, '${project.id}#sat', 'SAT', 'sat'),
@@ -304,7 +410,7 @@ class LauncherPageState extends State<LauncherPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  rs?.batName.isNotEmpty == true ? rs!.batName : '${slot} launch script',
+                  rs?.batName.isNotEmpty == true ? rs!.batName : '$slot launch script',
                   style: FluentTheme.of(context).typography.caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -347,25 +453,150 @@ class LauncherPageState extends State<LauncherPage> {
 
   Future<void> _onLaunch(Project project, String key, String slot, String label) async {
     final bats = await _findBats(project.path);
-    final bat = bats[slot];
+    var bat = bats[slot];
+    String? generatedLog;
+    if (bat == null && slot == 'main') {
+      // 主 bat 缺失时按 registry 生成；卫星脚本无法从单机 launchCmds 推导，不生成。
+      bat = await _ensureMainBat(project, log: (line) => generatedLog = line);
+    }
     if (bat == null) {
       if (mounted) {
         displayInfoBar(context, builder: (c, close) => InfoBar(
           title: const Text('No launch script'),
-          content: Text(slot == 'main'
-              ? '未找到 launch.bat / launch_terminal.bat'
-              : '未找到 launch_satellite.bat'),
+          content: const Text('未找到 launch_satellite.bat'),
           severity: InfoBarSeverity.warning,
         ));
       }
       return;
     }
-    await _launch(project, key, bat, label);
+    if (!mounted) return;
+    final loc = AppLocalizations.of(context)!;
+    final batPath = bat;
+
+    final settings = await AppSettings.load();
+    if (!mounted) return;
+    final effectiveSilent = project.effectiveSilentLaunch(settings.silentLaunch);
+    final effectiveAuto = project.effectiveAutoRevealer(settings.autoRevealer);
+    var auto = effectiveAuto;
+
+    if (!effectiveSilent) {
+      var dialogAuto = effectiveAuto;
+      var dialogSilent = false;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => ContentDialog(
+            title: Text(loc.launchConfirmTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(batPath),
+                const SizedBox(height: 12),
+                Checkbox(
+                  checked: dialogAuto,
+                  onChanged: (v) => setDialogState(() => dialogAuto = v ?? false),
+                  content: Text(loc.launchConfirmRevealer),
+                ),
+                Checkbox(
+                  checked: dialogSilent,
+                  onChanged: (v) => setDialogState(() => dialogSilent = v ?? false),
+                  content: Text(loc.launchConfirmSilent),
+                ),
+              ],
+            ),
+            actions: [
+              Button(child: const Text('Cancel'), onPressed: () => Navigator.pop(ctx, false)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Launch')),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      auto = dialogAuto;
+      var changed = false;
+      if (dialogSilent) {
+        project.silentLaunchOverride = true;
+        changed = true;
+      }
+      if (auto != effectiveAuto) {
+        project.autoRevealerOverride = auto;
+        changed = true;
+      }
+      if (changed) {
+        await _store.save();
+        if (!mounted) return;
+      }
+    }
+
+    final started = await _launch(project, key, batPath, label, extraLog: generatedLog);
+    if (!started || !mounted) return;
+    if (!auto) return;
+
+    final rs = _runs[key];
+    if (rs == null) return;
+    final match = await MinorMatcher.matchForProject(project);
+    if (!mounted) return;
+    if (match == null) {
+      rs.addLog('[revealer] match failed, skip');
+      displayInfoBar(context, builder: (c, close) => InfoBar(
+        title: Text(loc.revealer),
+        content: Text(loc.revealerMatchFailed),
+        severity: InfoBarSeverity.error,
+      ));
+      setState(() {});
+      return;
+    }
+    rs.revealerPending = true;
+    rs.revealerTimer?.cancel();
+    rs.revealerTimer = Timer(const Duration(seconds: 30), () {
+      if (!mounted) return;
+      GoRevealerBridge.instance.start(RevealerConfig(
+        variety: match.variety,
+        majorType: match.family,
+        minorType: match.minor,
+      ));
+      rs.revealerPending = false;
+      rs.addLog('[revealer] started (${match.minor})');
+      rs.navCancelled = false;
+      rs.navTimer?.cancel();
+      displayInfoBar(
+        context,
+        duration: const Duration(seconds: 5),
+        builder: (c, close) => InfoBar(
+          title: const Text('Revealer 已开始读取'),
+          content: const Text('5 秒后切换到 Revealer 页'),
+          severity: InfoBarSeverity.info,
+          onClose: () {
+            rs.navCancelled = true;
+            close();
+          },
+          action: FilledButton(
+            onPressed: () {
+              rs.navCancelled = true;
+              rs.navTimer?.cancel();
+              rs.navTimer = null;
+              close();
+              widget.onNavigate?.call(2);
+            },
+            child: const Text('查看'),
+          ),
+        ),
+      );
+      rs.navTimer = Timer(const Duration(seconds: 5), () {
+        if (!rs.navCancelled && mounted) widget.onNavigate?.call(2);
+        rs.navTimer = null;
+      });
+      setState(() {});
+    });
+    setState(() {});
   }
 
   Widget _buildLogPanel(_RunState rs) {
+    final logHeight =
+        (MediaQuery.of(context).size.height * 0.4).clamp(200.0, 420.0);
     return Container(
-      height: 220,
+      height: logHeight,
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(10),

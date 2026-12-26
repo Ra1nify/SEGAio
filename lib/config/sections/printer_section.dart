@@ -8,24 +8,39 @@ class PrinterSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
   final String gameType; // fgo/sekito 有 rotate180, kemono 有 waitTime
-  const PrinterSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
+  const PrinterSection({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+    this.gameType = '',
+  });
   @override
   State<PrinterSection> createState() => _PrinterSectionState();
 }
 
-class _PrinterSectionState extends State<PrinterSection> implements ConfigSection {
+class _PrinterSectionState extends State<PrinterSection>
+    implements ConfigSection {
   bool _loading = true, _enable = true, _rotate180 = false;
   final _serialNoCtrl = TextEditingController(text: '"5A-A123"');
   final _outPathCtrl = TextEditingController(text: 'DEVICE\\print');
   int _waitTime = 20000;
 
   bool get _showWaitTime => widget.gameType == 'kemono';
-  bool get _showRotate => widget.gameType == 'fgo' || widget.gameType == 'sekito';
+  bool get _showRotate =>
+      widget.gameType == 'fgo' || widget.gameType == 'sekito';
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
-  void dispose() { _serialNoCtrl.dispose(); _outPathCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _serialNoCtrl.dispose();
+    _outPathCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -34,11 +49,16 @@ class _PrinterSectionState extends State<PrinterSection> implements ConfigSectio
       if (s != null) {
         _enable = s.rawGetOrDefault('enable', '1') == '1';
         _serialNoCtrl.text = s.rawGetOrDefault('serial_no', '"5A-A123"');
-        _outPathCtrl.text = s.rawGetOrDefault('printerOutPath', 'DEVICE\\print');
+        _outPathCtrl.text = s.rawGetOrDefault(
+          'printerOutPath',
+          'DEVICE\\print',
+        );
         _rotate180 = s.getString('rotate180') == '1';
         _waitTime = s.getInt('waitTime', 20000);
       }
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -60,21 +80,68 @@ class _PrinterSectionState extends State<PrinterSection> implements ConfigSectio
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SwitchField(section: 'printer', field: 'enable', label: 'Enable Printer Emulation', value: _enable,
-        onChanged: (v) => setState(() => _enable = v), searchKeyword: kw),
-      SettingField(section: 'printer', field: 'serial_no', label: 'Serial Number', searchKeyword: kw,
-        child: TextBox(controller: _serialNoCtrl)),
-      SettingField(section: 'printer', field: 'printerOutPath', label: 'Output Path', searchKeyword: kw,
-        child: TextBox(controller: _outPathCtrl, placeholder: 'DEVICE\\print')),
-      if (_showWaitTime)
-        SettingField(section: 'printer', field: 'waitTime', label: 'Wait Time (ms)', searchKeyword: kw,
-          child: SizedBox(width: 160, child: NumberBox<int>(value: _waitTime,
-            onChanged: (v) { if (v != null) setState(() => _waitTime = v); }, min: 0, max: 600000,
-            mode: SpinButtonPlacementMode.inline))),
-      if (_showRotate)
-        SwitchField(section: 'printer', field: 'rotate180', label: 'Rotate 180°', value: _rotate180,
-          onChanged: (v) => setState(() => _rotate180 = v), searchKeyword: kw),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchField(
+          projectPath: widget.projectPath,
+          section: 'printer',
+          field: 'enable',
+          label: 'Enable Printer Emulation',
+          value: _enable,
+          onChanged: (v) => setState(() => _enable = v),
+          searchKeyword: kw,
+        ),
+        SettingField(
+          projectPath: widget.projectPath,
+          section: 'printer',
+          field: 'serial_no',
+          label: 'Serial Number',
+          searchKeyword: kw,
+          child: TextBox(controller: _serialNoCtrl),
+        ),
+        SettingField(
+          projectPath: widget.projectPath,
+          section: 'printer',
+          field: 'printerOutPath',
+          label: 'Output Path',
+          searchKeyword: kw,
+          child: TextBox(
+            controller: _outPathCtrl,
+            placeholder: 'DEVICE\\print',
+          ),
+        ),
+        if (_showWaitTime)
+          SettingField(
+            projectPath: widget.projectPath,
+            section: 'printer',
+            field: 'waitTime',
+            label: 'Wait Time (ms)',
+            searchKeyword: kw,
+            child: SizedBox(
+              width: 160,
+              child: NumberBox<int>(
+                value: _waitTime,
+                onChanged: (v) {
+                  if (v != null) setState(() => _waitTime = v);
+                },
+                min: 0,
+                max: 600000,
+                mode: SpinButtonPlacementMode.inline,
+              ),
+            ),
+          ),
+        if (_showRotate)
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'printer',
+            field: 'rotate180',
+            label: 'Rotate 180°',
+            value: _rotate180,
+            onChanged: (v) => setState(() => _rotate180 = v),
+            searchKeyword: kw,
+          ),
+      ],
+    );
   }
 }

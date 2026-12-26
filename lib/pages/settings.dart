@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as flutter_acrylic;
 import '../shared/app_paths.dart';
+import '../services/app_settings.dart';
 import '../services/segatools_updater.dart';
 import '../l10n/generated/app_localizations.dart';
 
@@ -35,11 +36,37 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _segatoolsExpanded = false;
   bool _updating = false;
   int _downloadProgress = 0;
+  bool _silentLaunch = false;
+  bool _autoRevealer = false;
 
   @override
   void initState() {
     super.initState();
     _loadSegatoolsVersion();
+    _loadLaunchSettings();
+  }
+
+  Future<void> _loadLaunchSettings() async {
+    final s = await AppSettings.load();
+    if (!mounted) return;
+    setState(() {
+      _silentLaunch = s.silentLaunch;
+      _autoRevealer = s.autoRevealer;
+    });
+  }
+
+  Future<void> _onSilentLaunchChanged(bool v) async {
+    setState(() => _silentLaunch = v);
+    final s = await AppSettings.load();
+    s.silentLaunch = v;
+    await s.save();
+  }
+
+  Future<void> _onAutoRevealerChanged(bool v) async {
+    setState(() => _autoRevealer = v);
+    final s = await AppSettings.load();
+    s.autoRevealer = v;
+    await s.save();
   }
 
   Future<void> _loadSegatoolsVersion() async {
@@ -52,8 +79,10 @@ class _SettingsPageState extends State<SettingsPage> {
       final path = await AppPaths.ensureDataDir();
       await Process.run('explorer.exe', [path]);
     } catch (e) {
-      if (mounted) displayInfoBar(context, builder: (c, close) => InfoBar(
+      if (mounted) {
+        displayInfoBar(context, builder: (c, close) => InfoBar(
         title: const Text('Error'), content: Text(e.toString()), severity: InfoBarSeverity.error));
+      }
     }
   }
 
@@ -118,7 +147,10 @@ class _SettingsPageState extends State<SettingsPage> {
       header: PageHeader(title: Text(loc.settings)),
       content: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: ListView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
           children: [
             // ── About ──
             _SectionHeader(text: loc.about),
@@ -136,7 +168,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('SEGAio', style: theme.typography.title?.copyWith(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
-                      Text('${loc.version} 26.03.10', style: theme.typography.body),
+                      Text('${loc.version} 2.0.0', style: theme.typography.body),
                     ]),
                   ]),
                 ),
@@ -204,17 +236,42 @@ class _SettingsPageState extends State<SettingsPage> {
               const Divider(),
               ListTile(
                 leading: const Icon(FluentIcons.cube_shape),
-                title: const Text('材质'),
+                title: Text(loc.windowMaterial),
                 trailing: SizedBox(width: 160, child: ComboBox<flutter_acrylic.WindowEffect>(
                   isExpanded: true,
                   value: widget.currentWindowEffect,
-                  items: const [
-                    ComboBoxItem(value: flutter_acrylic.WindowEffect.acrylic, child: Text('亚克力')),
-                    ComboBoxItem(value: flutter_acrylic.WindowEffect.mica, child: Text('云母')),
-                    ComboBoxItem(value: flutter_acrylic.WindowEffect.tabbed, child: Text('云母 Alt / Tabbed')),
+                  items: [
+                    ComboBoxItem(value: flutter_acrylic.WindowEffect.acrylic, child: Text(loc.materialAcrylic)),
+                    ComboBoxItem(value: flutter_acrylic.WindowEffect.mica, child: Text(loc.materialMica)),
+                    ComboBoxItem(value: flutter_acrylic.WindowEffect.tabbed, child: Text(loc.materialTabbed)),
                   ],
                   onChanged: (effect) { if (effect != null) widget.onWindowEffectChange(effect); },
                 )),
+              ),
+            ])),
+            const SizedBox(height: 24),
+
+            // ── Launch Behavior ──
+            _SectionHeader(text: loc.launchBehavior),
+            const SizedBox(height: 4),
+            Card(
+              borderRadius: BorderRadius.circular(8),child: Column(children: [
+              ListTile(
+                leading: const Icon(FluentIcons.play),
+                title: Text(loc.silentLaunch),
+                trailing: ToggleSwitch(
+                  checked: _silentLaunch,
+                  onChanged: _onSilentLaunchChanged,
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(FluentIcons.view_all),
+                title: Text(loc.autoRevealer),
+                trailing: ToggleSwitch(
+                  checked: _autoRevealer,
+                  onChanged: _onAutoRevealerChanged,
+                ),
               ),
             ])),
             const SizedBox(height: 24),
@@ -225,17 +282,17 @@ class _SettingsPageState extends State<SettingsPage> {
             Card(
               borderRadius: BorderRadius.circular(8),child: ListTile(
               leading: const Icon(FluentIcons.folder_search),
-              title: const Text('数据存储'),
-              subtitle: const Text('应用运行数据、配置缓存及 segatools 存档'),
+              title: Text(loc.dataStorage),
+              subtitle: Text(loc.dataStorageDesc),
               trailing: HyperlinkButton(
                 onPressed: _openAppDataDir,
-                child: const Text('打开文件夹'),
+                child: Text(loc.openFolder),
               ),
             )),
             const SizedBox(height: 24),
 
             // ── Segatools Version ──
-            _SectionHeader(text: 'segatools版本'),
+            _SectionHeader(text: loc.segatoolsVersionTitle),
             const SizedBox(height: 4),
             Card(
               borderRadius: BorderRadius.circular(8),child: Column(children: [
@@ -250,7 +307,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             const SizedBox(width: 12),
                             Text('$_downloadProgress%', style: const TextStyle(fontSize: 12)),
                           ])
-                        : Text(_segatoolsVersion ?? '无数据'),
+                        : Text(_segatoolsVersion ?? loc.noData),
                   ),
                 ]),
                 trailing: IconButton(
@@ -266,17 +323,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     Row(children: [
                       Expanded(child: FilledButton(
                         onPressed: _updating ? null : _onlineUpdate,
-                        child: _updating ? const SizedBox(width: 16, height: 16, child: ProgressRing(strokeWidth: 2)) : const Text('⬇ 在线更新'),
+                        child: _updating ? const SizedBox(width: 16, height: 16, child: ProgressRing(strokeWidth: 2)) : Text(loc.onlineUpdate),
                       )),
                       const SizedBox(width: 12),
                       Expanded(child: Button(
                         onPressed: _updating ? null : _localUpdate,
-                        child: const Text('📂 本地更新'),
+                        child: Text(loc.localUpdate),
                       )),
                       const SizedBox(width: 12),
                       Button(
                         onPressed: _updating ? null : _resetSegatools,
-                        child: const Text('↺ 重置'),
+                        child: Text(loc.reset),
                       ),
                     ]),
                   ]),
@@ -285,6 +342,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ])),
             const SizedBox(height: 32),
           ],
+            ),
+          ),
         ),
       ),
     );

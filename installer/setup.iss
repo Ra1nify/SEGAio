@@ -2,7 +2,9 @@
 ; 使用前先执行 flutter build windows --release，然后运行本脚本
 
 #define MyAppName "SEGAio"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "2.0.0"
+#endif
 #define MyAppPublisher "C-F0x"
 #define MyAppURL "https://github.com/C-F0x/SEGAIO"
 #define MyAppExeName "SEGAio.exe"
@@ -41,7 +43,7 @@ Source: "{#BuildDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 ; Flutter 引擎 DLL
 Source: "{#BuildDir}\flutter_windows.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; Rust FFI DLL
-Source: "{#ProjectRoot}\revealer.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\rust_io.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; 数据目录（flutter_assets、icudtl.dat 等）
 Source: "{#BuildDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 插件 DLL（如有）

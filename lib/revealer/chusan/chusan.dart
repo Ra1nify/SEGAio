@@ -7,19 +7,6 @@ class ChusanPage extends StatelessWidget {
   final Uint8List? rawData;
   const ChusanPage({super.key, this.rawData});
 
-  static String _formatCard(Uint8List card) {
-    if (card.isEmpty) return '00000\n00000\n00000\n00000';
-    final hex = card
-        .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
-        .join();
-    // 20位Hex，每5位一行，正好4行
-    return List.generate(4, (i) {
-      final start = i * 5;
-      if (start + 5 > hex.length) return hex.substring(start);
-      return hex.substring(start, start + 5);
-    }).join('\n');
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -59,27 +46,35 @@ class _TopSection extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.05);
 
-    // TODO: 目前 inject.dart 的 ChusanData 尚未包含系统按钮状态
-    // 如果后续在 inject.dart 增加了 test/service 字段，可以在此处对接
-    const sideLabels = ['COIN', 'SERV', 'TEST', 'CODE'];
+    // SERV/TEST reflect live data; COIN/CODE have no data in the
+    // 34-byte protocol and stay inactive.
+    final sideLabels = <(String, bool)>[
+      ('COIN', false),
+      ('SERV', data.service),
+      ('TEST', data.test),
+      ('CODE', false),
+    ];
 
     return Row(
       children: [
         SizedBox(
           width: 70,
           child: Column(
-            children: sideLabels.map((label) {
+            children: sideLabels.map((entry) {
+              final (label, active) = entry;
               return Expanded(
                 child: _Cell(
                   margin: const EdgeInsets.symmetric(vertical: 2),
-                  color: base,
+                  color: active ? Colors.cyanAccent : base,
                   isDark: isDark,
                   child: Text(
                     label,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white24 : Colors.black26,
+                      color: active
+                          ? Colors.black
+                          : (isDark ? Colors.white24 : Colors.black26),
                     ),
                   ),
                 ),
@@ -116,9 +111,10 @@ class _TopSection extends StatelessWidget {
         ),
 
         const SizedBox(width: 12),
-        _AccessCodePanel(
-          code:   ChusanPage._formatCard(data.card),
-          isDark: isDark,
+        _SystemStatusPanel(
+          test:    data.test,
+          service: data.service,
+          isDark:  isDark,
         ),
       ],
     );
@@ -203,13 +199,43 @@ class _Cell extends StatelessWidget {
   }
 }
 
-class _AccessCodePanel extends StatelessWidget {
-  final String code;
-  final bool   isDark;
-  const _AccessCodePanel({required this.code, required this.isDark});
+/// Replaces the old access-code panel: the 34-byte protocol carries no
+/// card data, so this panel shows the TEST/SERVICE button states instead.
+class _SystemStatusPanel extends StatelessWidget {
+  final bool test;
+  final bool service;
+  final bool isDark;
+  const _SystemStatusPanel({
+    required this.test,
+    required this.service,
+    required this.isDark,
+  });
+
+  Widget _row(String label, bool active, Color base) {
+    return Expanded(
+      child: _Cell(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        color: active ? Colors.cyanAccent : base,
+        isDark: isDark,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: active
+                ? Colors.black
+                : (isDark ? Colors.white24 : Colors.black26),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final base = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
     return Container(
       width: 100,
       decoration: BoxDecoration(
@@ -221,29 +247,23 @@ class _AccessCodePanel extends StatelessWidget {
           color: isDark ? Colors.white10 : Colors.black12,
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text(
-            'ACCESS CODE',
-            style: TextStyle(
-              fontSize: 8,
-              color: Colors.blueAccent,
-              fontWeight: FontWeight.bold,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            const Text(
+              'SYSTEM',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.blueAccent,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            code,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: 'monospace',
-              color: isDark ? Colors.white70 : Colors.black87,
-              height: 1.5,
-            ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            _row('TEST', test, base),
+            _row('SERVICE', service, base),
+          ],
+        ),
       ),
     );
   }

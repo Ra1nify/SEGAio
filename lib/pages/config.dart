@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import '../shared/project.dart';
-import '../shared/database.dart';
+import '../shared/project_store.dart';
 import '../shared/ini_reader.dart';
 import '../shared/app_paths.dart';
 import '../config/registry.dart';
 import '../services/segatools_updater.dart';
-import 'modify.dart';
+import '../services/app_settings.dart';
+import '../shared/ini_writer.dart';
+import '../config/modify_page.dart';
 import 'dialogs.dart';
 import 'import_dialog.dart';
 
@@ -27,19 +31,22 @@ class ConfigPage extends StatefulWidget {
 }
 
 class _ConfigPageState extends State<ConfigPage> {
+  final ProjectStore _store = ProjectStore.instance;
   List<Project> _projects = [];
   Project? _selectedProject;
   String? _testVariety; // 非 null 时进入「测试配置页」
   bool _isSaving = false;
   String _searchKeyword = "";
+  Timer? _dirtyTimer;
+  bool _dirtyShown = false;
   final GlobalKey<ModifyPageState> _modifyKey = GlobalKey<ModifyPageState>();
   final TextEditingController _searchController = TextEditingController();
 
-  /// 测试工作目录: {dataDir}/test/<variety>/
+  /// 测试工作目录: {dataDir}/test/variety/
   String get _testWorkDir =>
       _testVariety == null ? '' : p.join(AppPaths.dataDir, 'test', _testVariety!);
 
-  /// 测试导出文件: {dataDir}/test/<VARIETY>_TEST.ini
+  /// 测试导出文件: {dataDir}/test/VARIETY_TEST.ini
   String get _testIniPath => _testVariety == null
       ? ''
       : p.join(AppPaths.dataDir, 'test', '${_testVariety!}_TEST.ini');
@@ -47,19 +54,114 @@ class _ConfigPageState extends State<ConfigPage> {
   @override
   void initState() {
     super.initState();
-    _initLoad();
+    _store.addListener(_onStoreChanged);
+    _store.load();
+    // store 可能已被其他页加载（load 幂等不再通知），先同步一次现有列表。
+    _projects = List<Project>.of(_store.projects);
   }
 
   @override
   void dispose() {
+    _store.removeListener(_onStoreChanged);
+    _stopDirtyTimer();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _initLoad() async {
-    final loaded = await JsonDbService.loadProjects();
+  void _onStoreChanged() {
     if (!mounted) return;
-    setState(() => _projects = loaded);
+    setState(() => _projects = List<Project>.of(_store.projects));
+  }
+
+  void _startDirtyTimer() {
+    _dirtyTimer?.cancel();
+    _dirtyTimer = Timer.periodic(const Duration(milliseconds: 700), (_) {
+      final st = _modifyKey.currentState;
+      if (st == null) return;
+      st.captureBaselineIfReady();
+      final dirty = st.isDirty;
+      if (dirty != _dirtyShown && mounted) {
+        setState(() => _dirtyShown = dirty);
+      }
+    });
+  }
+
+  void _stopDirtyTimer() {
+    _dirtyTimer?.cancel();
+    _dirtyTimer = null;
+  }
+
+  /// 离开守卫：未保存修改时三选一（保存并离开 / 放弃修改 / 取消）。
+  /// [saveFn] 为当前页（详情/测试）的保存函数；保存后重新检查脏状态，
+  /// 仅当不再脏时才允许离开。
+  Future<bool> _confirmDiscardIfDirty(
+      {required Future<void> Function() saveFn}) async {
+    final st = _modifyKey.currentState;
+    if (st == null || !st.isDirty) return true;
+    st.captureBaselineIfReady();
+    if (!st.isDirty) return true;
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => ContentDialog(
+        title: const Text('未保存的修改'),
+        content: const Text('离开前如何处理未保存的修改？'),
+        actions: [
+          Button(
+            child: const Text('取消'),
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+          ),
+          Button(
+            child: const Text('放弃修改'),
+            onPressed: () => Navigator.pop(ctx, 'discard'),
+          ),
+          FilledButton(
+            child: const Text('保存并离开'),
+            onPressed: () => Navigator.pop(ctx, 'save'),
+          ),
+        ],
+      ),
+    );
+    if (r == null || r == 'cancel') return false;
+    if (r == 'discard') return true;
+    if (r == 'save') {
+      await saveFn();
+      if (!mounted) return false;
+      final st2 = _modifyKey.currentState;
+      if (st2 == null) return true;
+      st2.captureBaselineIfReady();
+      return !st2.isDirty;
+    }
+    return false;
+  }
+
+  /// RELOAD 前守卫：脏时两按钮确认（放弃并重新加载 / 取消）。
+  Future<void> _handleReload() async {
+    final st = _modifyKey.currentState;
+    if (st == null) return;
+    if (st.isDirty) {
+      st.captureBaselineIfReady();
+    }
+    if (st.isDirty) {
+      final r = await showDialog<String>(
+        context: context,
+        builder: (ctx) => ContentDialog(
+          title: const Text('未保存的修改'),
+          content: const Text('重新加载将放弃未保存的修改，确定继续？'),
+          actions: [
+            Button(
+              child: const Text('取消'),
+              onPressed: () => Navigator.pop(ctx, 'cancel'),
+            ),
+            FilledButton(
+              child: const Text('放弃并重新加载'),
+              onPressed: () => Navigator.pop(ctx, 'discard'),
+            ),
+          ],
+        ),
+      );
+      if (r != 'discard' || !mounted) return;
+    }
+    _modifyKey.currentState?.reloadData();
   }
 
   Future<void> _handleGlobalSave() async {
@@ -124,7 +226,7 @@ class _ConfigPageState extends State<ConfigPage> {
     );
   }
 
-  /// 进入测试配置页：同步 data/test/<VARIETY>_TEST.ini 到工作副本（不存在则从模板生成）
+  /// 进入测试配置页：同步 data/test/VARIETY_TEST.ini 到工作副本（不存在则从模板生成）
   Future<void> _openTestVariety(String type) async {
     try {
       final testRoot = p.join(AppPaths.dataDir, 'test');
@@ -143,8 +245,10 @@ class _ConfigPageState extends State<ConfigPage> {
         _testVariety = type;
         _selectedProject = null;
         _searchKeyword = "";
+        _dirtyShown = false;
         _searchController.clear();
       });
+      _startDirtyTimer();
     } catch (e) {
       if (mounted) {
         displayInfoBar(context, builder: (c, close) => InfoBar(
@@ -156,13 +260,14 @@ class _ConfigPageState extends State<ConfigPage> {
     }
   }
 
-  /// 保存测试配置：写入工作副本后导出到 data/test/<VARIETY>_TEST.ini
+  /// 保存测试配置：写入工作副本后导出到 data/test/VARIETY_TEST.ini
   Future<void> _handleTestSave() async {
     setState(() => _isSaving = true);
     try {
       final bool ok = await _modifyKey.currentState?.triggerSaveAll() ?? false;
       if (ok && mounted) {
         await File(p.join(_testWorkDir, 'segatools.ini')).copy(_testIniPath);
+        if (!mounted) return;
         displayInfoBar(context, builder: (c, close) => InfoBar(
           title: const Text('Exported'),
           content: Text('Saved to $_testIniPath'),
@@ -170,11 +275,13 @@ class _ConfigPageState extends State<ConfigPage> {
         ));
       }
     } catch (e) {
-      if (mounted) displayInfoBar(context, builder: (c, close) => InfoBar(
+      if (mounted) {
+        displayInfoBar(context, builder: (c, close) => InfoBar(
         title: const Text('Export failed'),
         content: Text(e.toString()),
         severity: InfoBarSeverity.error,
       ));
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -188,26 +295,24 @@ class _ConfigPageState extends State<ConfigPage> {
     if (await iniFile.exists()) {
       final ini = await IniReader.load(project.path);
       if (ini != null) {
-        final buffer = StringBuffer();
+        final convertedConfig = <String, Map<String, String>>{};
         for (final section in ini.sections) {
-          buffer.writeln('[${section.name}]');
+          final values = <String, String>{};
           for (final entry in section.values.entries) {
-            var value = entry.value;
-            final converted = _convertPath(value, project.path, toRelative);
-            if (converted != value) {
-              debugPrint('[Toggle] ${section.name}.${entry.key}: $value → $converted');
-              value = converted;
+            final converted = _convertPath(entry.value, project.path, toRelative);
+            if (converted != entry.value) {
+              debugPrint('[Toggle] ${section.name}.${entry.key}: ${entry.value} → $converted');
             }
-            buffer.writeln('${entry.key}=$value');
+            values[entry.key] = converted;
           }
-          buffer.writeln();
+          convertedConfig[section.name] = values;
         }
-        await iniFile.writeAsString(buffer.toString().trimRight() + '\n');
+        await IniWriter.save(project.path, convertedConfig);
       }
     }
 
     project.isGlobalRelative = toRelative;
-    await JsonDbService.saveProjects(_projects);
+    await _store.save();
     if (mounted) setState(() {});
   }
 
@@ -227,6 +332,65 @@ class _ConfigPageState extends State<ConfigPage> {
       }
     }
     return value;
+  }
+
+  void _handleProjectCreated(Project newProject) async {
+    await _store.add(newProject);
+    if (widget.onProjectCreated != null) {
+      widget.onProjectCreated!(newProject);
+    }
+  }
+
+  /// 重跑 Setup：全量覆盖解压（含 segatools.ini 与 dll/inject 文件）。
+  /// 解压本身已含 zip 内 ini 模板，故不再单独写 segatools.ini。
+  Future<void> _handleRunSetup(Project project) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => ContentDialog(
+        title: const Text('重跑 Setup（覆盖）'),
+        content: const Text('将全量覆盖目标目录中的文件，包括 segatools.ini 与 dll/inject 文件。Continue?'),
+        actions: [
+          Button(child: const Text('Cancel'), onPressed: () => Navigator.pop(ctx, false)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Overwrite')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ImportDialog.extractVariety(project.type, project.path,
+          setup: true);
+      if (mounted) {
+        displayInfoBar(context, builder: (c, close) => const InfoBar(
+          title: Text('Setup'),
+          content: Text('segatools has been overwritten.'),
+          severity: InfoBarSeverity.success,
+        ));
+        if (_selectedProject?.id == project.id) {
+          _modifyKey.currentState?.reloadData();
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        displayInfoBar(context, builder: (c, close) => InfoBar(
+        title: const Text('Failed'), content: Text(e.toString()), severity: InfoBarSeverity.error));
+      }
+    }
+  }
+
+  Future<void> _handleToggleSilentLaunch(Project project) async {
+    final s = await AppSettings.load();
+    final eff = project.effectiveSilentLaunch(s.silentLaunch);
+    project.silentLaunchOverride = !eff;
+    await _store.save();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _handleToggleAutoRevealer(Project project) async {
+    final s = await AppSettings.load();
+    final eff = project.effectiveAutoRevealer(s.autoRevealer);
+    project.autoRevealerOverride = !eff;
+    await _store.save();
+    if (mounted) setState(() {});
   }
 
   Future<void> _handleResetSetup(Project project) async {
@@ -256,8 +420,10 @@ class _ConfigPageState extends State<ConfigPage> {
         _modifyKey.currentState?.reloadData();
       }
     } catch (e) {
-      if (mounted) displayInfoBar(context, builder: (c, close) => InfoBar(
+      if (mounted) {
+        displayInfoBar(context, builder: (c, close) => InfoBar(
         title: Text('Failed'), content: Text(e.toString()), severity: InfoBarSeverity.error));
+      }
     }
   }
 
@@ -288,11 +454,19 @@ class _ConfigPageState extends State<ConfigPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             child: IconButton(
               icon: const Icon(FluentIcons.back),
-              onPressed: () => setState(() {
-                _selectedProject = null;
-                _searchKeyword = "";
-                _searchController.clear();
-              }),
+              onPressed: () async {
+                if (await _confirmDiscardIfDirty(
+                    saveFn: _handleGlobalSave)) {
+                  if (!mounted) return;
+                  _stopDirtyTimer();
+                  setState(() {
+                    _selectedProject = null;
+                    _searchKeyword = "";
+                    _dirtyShown = false;
+                    _searchController.clear();
+                  });
+                }
+              },
             ),
           ),
           title: Row(
@@ -306,6 +480,26 @@ class _ConfigPageState extends State<ConfigPage> {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
+              if (_dirtyShown) ...[
+                const SizedBox(width: 8),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '未保存',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.orange,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               const SizedBox(width: 12),
               Flexible(
                 child: ConstrainedBox(
@@ -336,7 +530,7 @@ class _ConfigPageState extends State<ConfigPage> {
               CommandBarButton(
                 icon: const Icon(FluentIcons.refresh),
                 label: const Text('RELOAD'),
-                onPressed: () => _modifyKey.currentState?.reloadData(),
+                onPressed: _handleReload,
               ),
               const CommandBarSeparator(),
               CommandBarButton(
@@ -352,27 +546,45 @@ class _ConfigPageState extends State<ConfigPage> {
             ],
           ),
         ),
-        content: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            children: [
-              Expanded(
-                child: Card(
-                  padding: EdgeInsets.zero,
-                  borderRadius: BorderRadius.circular(8),
-                  child: ModifyPage(
-                    key: _modifyKey,
-                    projectPath: _selectedProject!.path,
-                    configData: _selectedProject!.toJson(),
-                    searchKeyword: _searchKeyword,
-                    isGlobalRelative: _selectedProject!.isGlobalRelative,
+        content: CallbackShortcuts(
+          bindings: {
+            SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+              if (!_isSaving) {
+                _handleGlobalSave();
+              }
+            },
+          },
+          child: Focus(
+            autofocus: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Card(
+                      padding: EdgeInsets.zero,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: ModifyPage(
+                            key: _modifyKey,
+                            projectPath: _selectedProject!.path,
+                            gameType: _selectedProject!.type,
+                            searchKeyword: _searchKeyword,
+                            isGlobalRelative:
+                                _selectedProject!.isGlobalRelative,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  _buildBottomBar(_selectedProject!, theme),
+                  const SizedBox(height: 12),
+                ],
               ),
-              const SizedBox(height: 12),
-              _buildBottomBar(_selectedProject!, theme),
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
         ),
       );
@@ -385,6 +597,23 @@ class _ConfigPageState extends State<ConfigPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Button(
+              onPressed: () => ImportDialog.showLoad(
+                context: context,
+                currentProjects: _projects,
+                onSuccess: _handleProjectCreated,
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(FluentIcons.download, size: 14),
+                  SizedBox(width: 8),
+                  Text('加载 segatools'),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Button(
+              onPressed: _showTestDialog,
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -393,7 +622,6 @@ class _ConfigPageState extends State<ConfigPage> {
                   Text('Test'),
                 ],
               ),
-              onPressed: _showTestDialog,
             ),
             const SizedBox(width: 8),
             FilledButton(
@@ -408,20 +636,66 @@ class _ConfigPageState extends State<ConfigPage> {
               onPressed: () => ImportDialog.show(
                 context: context,
                 currentProjects: _projects,
-                onSuccess: (newProject) async {
-                  setState(() => _projects.add(newProject));
-                  await JsonDbService.saveProjects(_projects);
-                  if (widget.onProjectCreated != null) {
-                    widget.onProjectCreated!(newProject);
-                  }
-                },
+                onSuccess: _handleProjectCreated,
               ),
             ),
           ],
         ),
       ),
-      content: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+      content: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: _projects.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(FluentIcons.game, size: 48),
+                      const SizedBox(height: 12),
+                      const Text('还没有配置'),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Button(
+                            onPressed: () => ImportDialog.showLoad(
+                              context: context,
+                              currentProjects: _projects,
+                              onSuccess: _handleProjectCreated,
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(FluentIcons.download, size: 14),
+                                SizedBox(width: 8),
+                                Text('加载 segatools'),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(FluentIcons.add),
+                                SizedBox(width: 8),
+                                Text('Create'),
+                              ],
+                            ),
+                            onPressed: () => ImportDialog.show(
+                              context: context,
+                              currentProjects: _projects,
+                              onSuccess: _handleProjectCreated,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24.0, vertical: 8.0),
         itemCount: _projects.length,
         itemBuilder: (context, index) {
           final item = _projects[index];
@@ -431,7 +705,13 @@ class _ConfigPageState extends State<ConfigPage> {
               padding: EdgeInsets.zero,
               borderRadius: BorderRadius.circular(8),
               child: ListTile(
-                onPressed: () => setState(() => _selectedProject = item),
+                onPressed: () {
+                  setState(() {
+                    _selectedProject = item;
+                    _dirtyShown = false;
+                  });
+                  _startDirtyTimer();
+                },
                 title: Text(
                   item.name,
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -449,7 +729,27 @@ class _ConfigPageState extends State<ConfigPage> {
                         controller: flyoutController,
                         child: IconButton(
                           icon: const Icon(FluentIcons.more, size: 16),
-                          onPressed: () {
+                          onPressed: () async {
+                            final settings = await AppSettings.load();
+                            if (!context.mounted) return;
+                            String silentLabel() {
+                              if (item.silentLaunchOverride == null) {
+                                return '静默启动（全局${settings.silentLaunch ? '开' : '关'}）';
+                              }
+                              return item.silentLaunchOverride!
+                                  ? '静默启动（本项目开）'
+                                  : '静默启动（本项目关）';
+                            }
+
+                            String revealerLabel() {
+                              if (item.autoRevealerOverride == null) {
+                                return '伴随 Revealer（全局${settings.autoRevealer ? '开' : '关'}）';
+                              }
+                              return item.autoRevealerOverride!
+                                  ? '伴随 Revealer（本项目开）'
+                                  : '伴随 Revealer（本项目关）';
+                            }
+
                             flyoutController.showFlyout<void>(
                               builder: (context) => MenuFlyout(
                                 items: [
@@ -464,8 +764,7 @@ class _ConfigPageState extends State<ConfigPage> {
                                             final iniFile = File(p.join(item.path, 'segatools.ini'));
                                             if (await iniFile.exists()) await iniFile.delete();
                                           }
-                                          setState(() => _projects.removeWhere((p) => p.id == item.id));
-                                          await JsonDbService.saveProjects(_projects);
+                                          await _store.removeById(item.id);
                                         },
                                       );
                                     },
@@ -482,6 +781,24 @@ class _ConfigPageState extends State<ConfigPage> {
                                       _handleToggleRelative(item);
                                     },
                                   ),
+                                  MenuFlyoutItem(
+                                    text: const Text('重跑 Setup（覆盖）'),
+                                    onPressed: () {
+                                      _handleRunSetup(item);
+                                    },
+                                  ),
+                                  MenuFlyoutItem(
+                                    text: Text(silentLabel()),
+                                    onPressed: () {
+                                      _handleToggleSilentLaunch(item);
+                                    },
+                                  ),
+                                  MenuFlyoutItem(
+                                    text: Text(revealerLabel()),
+                                    onPressed: () {
+                                      _handleToggleAutoRevealer(item);
+                                    },
+                                  ),
                                 ],
                               ),
                             );
@@ -495,11 +812,13 @@ class _ConfigPageState extends State<ConfigPage> {
             ),
           );
         },
+                ),
+        ),
       ),
     );
   }
 
-  /// 测试配置页：复用 ModifyPage 编辑，保存时导出到 data/test/<VARIETY>_TEST.ini
+  /// 测试配置页：复用 ModifyPage 编辑，保存时导出到 data/test/VARIETY_TEST.ini
   Widget _buildTestPage(FluentThemeData theme) {
     final variety = _testVariety!;
     final gt = findGameTypeById(variety);
@@ -511,11 +830,18 @@ class _ConfigPageState extends State<ConfigPage> {
           padding: const EdgeInsets.symmetric(horizontal: 12.0),
           child: IconButton(
             icon: const Icon(FluentIcons.back),
-            onPressed: () => setState(() {
-              _testVariety = null;
-              _searchKeyword = "";
-              _searchController.clear();
-            }),
+            onPressed: () async {
+              if (await _confirmDiscardIfDirty(saveFn: _handleTestSave)) {
+                if (!mounted) return;
+                _stopDirtyTimer();
+                setState(() {
+                  _testVariety = null;
+                  _searchKeyword = "";
+                  _dirtyShown = false;
+                  _searchController.clear();
+                });
+              }
+            },
           ),
         ),
         title: Row(
@@ -529,6 +855,26 @@ class _ConfigPageState extends State<ConfigPage> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
+            if (_dirtyShown) ...[
+              const SizedBox(width: 8),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '未保存',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.orange,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(width: 12),
             Flexible(
               child: ConstrainedBox(
@@ -559,7 +905,7 @@ class _ConfigPageState extends State<ConfigPage> {
             CommandBarButton(
               icon: const Icon(FluentIcons.refresh),
               label: const Text('RELOAD'),
-              onPressed: () => _modifyKey.currentState?.reloadData(),
+              onPressed: _handleReload,
             ),
             const CommandBarSeparator(),
             CommandBarButton(
@@ -575,23 +921,38 @@ class _ConfigPageState extends State<ConfigPage> {
           ],
         ),
       ),
-      content: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0),
-        child: Column(
-          children: [
-            Expanded(
-              child: Card(
-                padding: EdgeInsets.zero,
-                borderRadius: BorderRadius.circular(8),
-                child: ModifyPage(
-                  key: _modifyKey,
-                  projectPath: _testWorkDir,
-                  configData: {'variety': variety},
-                  searchKeyword: _searchKeyword,
-                  isGlobalRelative: false,
+      content: CallbackShortcuts(
+        bindings: {
+          SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+            if (!_isSaving) {
+              _handleTestSave();
+            }
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Card(
+                    padding: EdgeInsets.zero,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 960),
+                        child: ModifyPage(
+                          key: _modifyKey,
+                          projectPath: _testWorkDir,
+                          gameType: variety,
+                          searchKeyword: _searchKeyword,
+                          isGlobalRelative: false,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
@@ -607,7 +968,7 @@ class _ConfigPageState extends State<ConfigPage> {
                           Icon(
                             FluentIcons.test_beaker,
                             size: 14,
-                            color: theme.typography.body?.color?.withOpacity(0.6),
+                            color: theme.typography.body?.color?.withValues(alpha: 0.6),
                           ),
                           const SizedBox(width: 8),
                           Flexible(
@@ -630,14 +991,16 @@ class _ConfigPageState extends State<ConfigPage> {
                     'Save exports to ${variety.toUpperCase()}_TEST.ini',
                     style: TextStyle(
                       fontSize: 12,
-                      color: theme.typography.body?.color?.withOpacity(0.6),
+                      color: theme.typography.body?.color?.withValues(alpha: 0.6),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -661,7 +1024,7 @@ class _ConfigPageState extends State<ConfigPage> {
                         FluentIcons.folder_open,
                         size: 14,
                         color: theme.typography.body?.color
-                            ?.withOpacity(0.6),
+                            ?.withValues(alpha: 0.6),
                       ),
                       const SizedBox(width: 8),
                       Flexible(
@@ -685,7 +1048,7 @@ class _ConfigPageState extends State<ConfigPage> {
             "Created at : ${project.createdAt}",
             style: TextStyle(
               fontSize: 12,
-              color: theme.typography.body?.color?.withOpacity(0.6),
+              color: theme.typography.body?.color?.withValues(alpha: 0.6),
             ),
           ),
         ],

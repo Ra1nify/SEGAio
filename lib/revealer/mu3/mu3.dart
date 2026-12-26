@@ -76,7 +76,7 @@ class _SideButtons extends StatelessWidget {
                 child: Text(
                   l,
                   style: TextStyle(
-                    fontSize:   10,
+                    fontSize:   11,
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.white24 : Colors.black26,
                   ),
@@ -112,7 +112,7 @@ class _AccessCodePanel extends StatelessWidget {
           const Text(
             'ACCESS CODE',
             style: TextStyle(
-              fontSize: 8,
+              fontSize: 11,
               color: Colors.blueAccent,
               fontWeight: FontWeight.bold,
             ),

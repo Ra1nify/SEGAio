@@ -67,6 +67,73 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get openFolder => '打开文件夹';
+
+  @override
+  String get launcher => '启动器';
+
+  @override
+  String get revealer => 'Revealer';
+
+  @override
+  String get windowMaterial => '窗口材质';
+
+  @override
+  String get materialAcrylic => '亚克力';
+
+  @override
+  String get materialMica => '云母';
+
+  @override
+  String get materialTabbed => '云母 Alt / Tabbed';
+
+  @override
+  String get dataStorage => '数据存储';
+
+  @override
+  String get dataStorageDesc => '应用运行数据、配置缓存及 segatools 存档';
+
+  @override
+  String get segatoolsVersionTitle => 'segatools版本';
+
+  @override
+  String get noData => '无数据';
+
+  @override
+  String get onlineUpdate => '在线更新';
+
+  @override
+  String get localUpdate => '本地更新';
+
+  @override
+  String get reset => '重置';
+
+  @override
+  String get launchBehavior => '启动行为';
+
+  @override
+  String get silentLaunch => '静默启动';
+
+  @override
+  String get autoRevealer => '伴随启动 Revealer';
+
+  @override
+  String get launchConfirmTitle => '启动确认';
+
+  @override
+  String get launchConfirmBat => '启动脚本';
+
+  @override
+  String get launchConfirmRevealer => '自动启动 Revealer（30 秒后开始读取并切换到 Revealer 页）';
+
+  @override
+  String get launchConfirmSilent => '静默启动（以后不再弹出此确认）';
+
+  @override
+  String get revealerMatchFailed =>
+      '无法从 IO DLL 文件名匹配 Revealer 类型，本次不启动 Revealer';
+
+  @override
+  String get launchCancelled => '已取消';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -132,4 +199,71 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get openFolder => '打開資料夾';
+
+  @override
+  String get launcher => '啟動器';
+
+  @override
+  String get revealer => 'Revealer';
+
+  @override
+  String get windowMaterial => '視窗材質';
+
+  @override
+  String get materialAcrylic => '亞克力';
+
+  @override
+  String get materialMica => '雲母';
+
+  @override
+  String get materialTabbed => '雲母 Alt / Tabbed';
+
+  @override
+  String get dataStorage => '數據儲存';
+
+  @override
+  String get dataStorageDesc => '應用程式運行數據、配置快取及 segatools 存檔';
+
+  @override
+  String get segatoolsVersionTitle => 'segatools版本';
+
+  @override
+  String get noData => '無資料';
+
+  @override
+  String get onlineUpdate => '線上更新';
+
+  @override
+  String get localUpdate => '本機更新';
+
+  @override
+  String get reset => '重置';
+
+  @override
+  String get launchBehavior => '啟動行為';
+
+  @override
+  String get silentLaunch => '靜默啟動';
+
+  @override
+  String get autoRevealer => '伴隨啟動 Revealer';
+
+  @override
+  String get launchConfirmTitle => '啟動確認';
+
+  @override
+  String get launchConfirmBat => '啟動腳本';
+
+  @override
+  String get launchConfirmRevealer => '自動啟動 Revealer（30 秒後開始讀取並切換到 Revealer 頁）';
+
+  @override
+  String get launchConfirmSilent => '靜默啟動（以後不再彈出此確認）';
+
+  @override
+  String get revealerMatchFailed =>
+      '無法從 IO DLL 檔案名匹配 Revealer 類型，本次不啟動 Revealer';
+
+  @override
+  String get launchCancelled => '已取消';
 }

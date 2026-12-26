@@ -41,7 +41,7 @@ class ProjectDialogs {
     List<String> detectedTypes = [];
     String? warningText;
 
-    void _recheckPath(String pathStr, StateSetter setDialogState) {
+    void recheckPath(String pathStr, StateSetter setDialogState) {
       if (pathStr.isEmpty) {
         setDialogState(() {
           detectedTypes = [];
@@ -67,7 +67,7 @@ class ProjectDialogs {
     }
 
     /// 获取模板 ini — 从 segatools.zip 中读取
-    Future<String> _loadTemplate(String type) async {
+    Future<String> loadTemplate(String type) async {
       final t = await SegatoolsUpdater.getTemplateIni(type);
       if (t != null) return t;
       // 降级到 chusan 模板
@@ -83,7 +83,7 @@ class ProjectDialogs {
           // initialPath 预填时自动触发路径检测
           if (initialPath != null && detectedTypes.isEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              _recheckPath(initialPath, setDialogState);
+              recheckPath(initialPath, setDialogState);
             });
           }
           final bool isDefault = selectedType == _defaultType;
@@ -144,7 +144,7 @@ class ProjectDialogs {
                         child: TextBox(
                           controller: pathController,
                           placeholder: 'where segatools.ini exists',
-                          onChanged: (v) => _recheckPath(v, setDialogState),
+                          onChanged: (v) => recheckPath(v, setDialogState),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -164,8 +164,8 @@ class ProjectDialogs {
                             if (fileName.toLowerCase() == 'segatools.ini') {
                               final directoryPath = File(filePath).parent.path;
                               setDialogState(() { pathController.text = directoryPath; });
-                              _recheckPath(directoryPath, setDialogState);
-                            } else {
+                              recheckPath(directoryPath, setDialogState);
+                            } else if (context.mounted) {
                               displayInfoBar(context, builder: (c, close) => const InfoBar(
                                 title: Text('Invalid File'),
                                 content: Text('Please select "segatools.ini" specifically.'),
@@ -187,7 +187,7 @@ class ProjectDialogs {
                   try {
                     final String targetPath = p.join(pathController.text, 'segatools.ini');
                     if (!await File(targetPath).exists()) {
-                      final String template = await _loadTemplate(selectedType);
+                      final String template = await loadTemplate(selectedType);
                       await File(targetPath).writeAsString(template);
                     }
                     final newProject = Project(
@@ -200,7 +200,7 @@ class ProjectDialogs {
                       errState: 0,
                     );
                     onSuccess(newProject);
-                    Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   } catch (_) {}
                 } : null,
                 child: const Text('Create & Save'),

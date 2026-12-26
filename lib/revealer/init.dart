@@ -20,6 +20,7 @@ class RevealerPage extends StatefulWidget {
 
 class _RevealerPageState extends State<RevealerPage> {
   RevealerConfig _config = const RevealerConfig(
+    variety: 'chusan',
     majorType: 'Chusan',
     minorType: 'Rustnithm',
   );
@@ -82,9 +83,6 @@ class _RevealerPageState extends State<RevealerPage> {
   }
 
   Widget _buildContentView() {
-    if (_config.minorType == 'CUSTOM' && _config.rawSharedMem == '114514') {
-      return const FallBackPage();
-    }
     if (_config.debugLevel >= 1) {
       return TtydPage(lines: _hexLines);
     }

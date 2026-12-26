@@ -7,20 +7,23 @@ import 'shmem_ptr.dart'; // 导入解耦的映射表
 // --- 数据模型 ---
 
 class ChusanData {
-  final List<int> slider;
-  final List<int> air;
-  final Uint8List card;
+  final List<int> slider; // 32 entries
+  final List<int> air;    // 6 entries, 0/1
+  final bool test;
+  final bool service;
 
   const ChusanData({
     required this.slider,
     required this.air,
-    required this.card,
+    required this.test,
+    required this.service,
   });
 
   static ChusanData get zero => ChusanData(
     slider: List.filled(32, 0),
     air:    List.filled(6,  0),
-    card:   Uint8List(10),
+    test: false,
+    service: false,
   );
 }
 
@@ -60,17 +63,25 @@ class Mai2Data {
 
 // --- 注入处理器 ---
 
+/// Decodes the Rust `ChusanData::serialize()` wire format (34 bytes):
+///   [0]    flags: bit0 = test, bit1 = service
+///   [1]    air byte: bit0..bit5 -> air[0]..air[5] (0/1)
+///   [2..34] slider bytes -> slider[0]..slider[31]
+/// (Class name kept for compatibility with existing call sites.)
 class ChusanGoInject {
-  static const int kSize = 48;
+  static const int kSize = 34;
   final Uint8List raw;
   const ChusanGoInject(this.raw);
 
   ChusanData inject() {
     if (raw.length < kSize) return ChusanData.zero;
+    final flags = raw[0];
+    final airByte = raw[1];
     return ChusanData(
-      slider: raw.sublist(0,  32),
-      air:    raw.sublist(32, 38),
-      card:   raw.sublist(38, 48),
+      test: (flags & 0x01) != 0,
+      service: (flags & 0x02) != 0,
+      air: List.generate(6, (i) => (airByte >> i) & 1),
+      slider: raw.sublist(2, 34),
     );
   }
 }
@@ -146,23 +157,21 @@ class RevealerPatch {
 }
 
 class RevealerConfig {
-  final String majorType;
+  final String variety;   // 种类: chusan/chuni/mu3/mai2
+  final String majorType; // 家族: Chusan/Mu3/Mai2 (Rust 侧分发名)
   final String minorType;
-  final String rawSharedMem; // 改名以避免与 Getter 冲突
   final int    pollIntervalMs;
   final int    debugLevel;
 
   const RevealerConfig({
+    required this.variety,
     required this.majorType,
     required this.minorType,
-    this.rawSharedMem  = '', // UI 传进来的自定义名称
     this.pollIntervalMs = 10,
     this.debugLevel     = 0,
   });
 
-  // 统一计算逻辑：如果是 CUSTOM 则用 UI 传的值，否则去映射表查
-  String get effectiveSharedMem =>
-      minorType == 'CUSTOM' ? rawSharedMem : ShmemPtr.get(majorType, minorType);
+  String get effectiveSharedMem => ShmemPtr.get(majorType, minorType);
 
   // FFI 传输：使用计算后的有效 ID，并保持 Key 为 sharedMem
   Map<String, dynamic> toJson() => {

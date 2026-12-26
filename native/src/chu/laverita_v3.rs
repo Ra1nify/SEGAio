@@ -3,12 +3,16 @@ use super::{ChusanData, ChusanParser};
 pub struct LaveritaV3Parser;
 
 impl ChusanParser for LaveritaV3Parser {
+    fn required_len(&self) -> usize {
+        34
+    }
+
     fn get_name(&self) -> &'static str {
         "LaveritaV3"
     }
 
     fn parse(&self, raw: &[u8]) -> ChusanData {
-        if raw.len() < 34 {
+        if raw.len() < self.required_len() {
             return ChusanData::default();
         }
 

@@ -69,4 +69,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openFolder => 'Open Folder';
+
+  @override
+  String get launcher => 'Launcher';
+
+  @override
+  String get revealer => 'Revealer';
+
+  @override
+  String get windowMaterial => 'Window Material';
+
+  @override
+  String get materialAcrylic => 'Acrylic';
+
+  @override
+  String get materialMica => 'Mica';
+
+  @override
+  String get materialTabbed => 'Mica Alt / Tabbed';
+
+  @override
+  String get dataStorage => 'Data Storage';
+
+  @override
+  String get dataStorageDesc =>
+      'Application runtime data, config cache, and segatools saves';
+
+  @override
+  String get segatoolsVersionTitle => 'segatools Version';
+
+  @override
+  String get noData => 'No Data';
+
+  @override
+  String get onlineUpdate => 'Online Update';
+
+  @override
+  String get localUpdate => 'Local Update';
+
+  @override
+  String get reset => 'Reset';
+
+  @override
+  String get launchBehavior => 'Launch Behavior';
+
+  @override
+  String get silentLaunch => 'Silent Launch';
+
+  @override
+  String get autoRevealer => 'Launch Revealer Alongside';
+
+  @override
+  String get launchConfirmTitle => 'Launch Confirmation';
+
+  @override
+  String get launchConfirmBat => 'Launch Script';
+
+  @override
+  String get launchConfirmRevealer =>
+      'Auto-start Revealer (starts reading after 30 seconds and switches to the Revealer page)';
+
+  @override
+  String get launchConfirmSilent =>
+      'Silent launch (don\'t show this confirmation again)';
+
+  @override
+  String get revealerMatchFailed =>
+      'Could not match Revealer type from IO DLL file name; Revealer will not be started this time';
+
+  @override
+  String get launchCancelled => 'Cancelled';
 }

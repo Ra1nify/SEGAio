@@ -22,6 +22,8 @@ class LauncherFfi {
   }
   static final LauncherFfi instance = LauncherFfi._internal();
 
+  bool _available = false;
+
   late ffi.DynamicLibrary _lib;
   late ffi.Pointer<ffi.NativeFunction<_StartC>> _startFn;
   late ffi.Pointer<ffi.NativeFunction<_StopC>> _stopFn;
@@ -35,12 +37,18 @@ class LauncherFfi {
   int _nextId = 1;
 
   void _load() {
-    _lib = ffi.DynamicLibrary.open('rust_io.dll');
-    _registerFn = _lib.lookup<ffi.NativeFunction<_RegisterC>>('launcher_register_callbacks');
-    _startFn = _lib.lookup<ffi.NativeFunction<_StartC>>('launcher_start');
-    _stopFn = _lib.lookup<ffi.NativeFunction<_StopC>>('launcher_stop');
-    _freeFn = _lib.lookup<ffi.NativeFunction<_FreeC>>('rust_io_free_string');
-    debugPrint('[FFI] Launcher native library loaded successfully.');
+    try {
+      _lib = ffi.DynamicLibrary.open('rust_io.dll');
+      _registerFn = _lib.lookup<ffi.NativeFunction<_RegisterC>>('launcher_register_callbacks');
+      _startFn = _lib.lookup<ffi.NativeFunction<_StartC>>('launcher_start');
+      _stopFn = _lib.lookup<ffi.NativeFunction<_StopC>>('launcher_stop');
+      _freeFn = _lib.lookup<ffi.NativeFunction<_FreeC>>('rust_io_free_string');
+      _available = true;
+      debugPrint('[FFI] Launcher native library loaded successfully.');
+    } catch (e) {
+      _available = false;
+      debugPrint('[FFI] Failed to load launcher native library: $e');
+    }
   }
 
   /// 启动隐藏窗口的 cmd 执行 [batPath]（`cmd /c call <batPath>`，stdin=nul）。
@@ -51,6 +59,7 @@ class LauncherFfi {
     required void Function(String line) onLine,
     required void Function(int code) onExit,
   }) {
+    if (!_available) return 0;
     if (_lineCallable == null) {
       _lineCallable = ffi.NativeCallable<_LineCbC>.listener((int id, ffi.Pointer<Utf8> ptr) {
         try {
@@ -93,12 +102,14 @@ class LauncherFfi {
 
   /// 终止指定实例的 cmd 进程。
   void stop(int id) {
+    if (!_available) return;
     _stopFn.asFunction<_StopDart>()(id);
     _lineSinks.remove(id);
     _exitSinks.remove(id);
   }
 
   void disposeAll() {
+    if (!_available) return;
     for (final id in _lineSinks.keys.toList()) {
       _stopFn.asFunction<_StopDart>()(id);
     }

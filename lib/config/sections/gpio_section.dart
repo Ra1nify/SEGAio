@@ -8,7 +8,12 @@ class GpioSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
   final String gameType; // kemono 额外有 test/service 键
-  const GpioSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
+  const GpioSection({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+    this.gameType = '',
+  });
   @override
   State<GpioSection> createState() => _GpioSectionState();
 }
@@ -21,9 +26,17 @@ class _GpioSectionState extends State<GpioSection> implements ConfigSection {
   bool get _showKeys => widget.gameType == 'kemono';
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
-  void dispose() { _testCtrl.dispose(); _serviceCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _testCtrl.dispose();
+    _serviceCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -34,7 +47,9 @@ class _GpioSectionState extends State<GpioSection> implements ConfigSection {
         _testCtrl.text = s.getString('test');
         _serviceCtrl.text = s.getString('service');
       }
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -43,7 +58,10 @@ class _GpioSectionState extends State<GpioSection> implements ConfigSection {
   @override
   Map<String, Map<String, String>> getConfigData() {
     final m = <String, String>{'dipsw1': _dipsw1 ? '1' : '0'};
-    if (_showKeys) { m['test'] = _testCtrl.text; m['service'] = _serviceCtrl.text; }
+    if (_showKeys) {
+      m['test'] = _testCtrl.text;
+      m['service'] = _serviceCtrl.text;
+    }
     return {'gpio': m};
   }
 
@@ -51,13 +69,23 @@ class _GpioSectionState extends State<GpioSection> implements ConfigSection {
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SwitchField(section: 'gpio', field: 'dipsw1', label: 'DIP Switch 1', value: _dipsw1,
-        onChanged: (v) => setState(() => _dipsw1 = v), searchKeyword: kw),
-      if (_showKeys) ...[
-        VkKeyRow(label: 'TEST', controller: _testCtrl),
-        VkKeyRow(label: 'SERVICE', controller: _serviceCtrl),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchField(
+          projectPath: widget.projectPath,
+          section: 'gpio',
+          field: 'dipsw1',
+          label: 'DIP Switch 1',
+          value: _dipsw1,
+          onChanged: (v) => setState(() => _dipsw1 = v),
+          searchKeyword: kw,
+        ),
+        if (_showKeys) ...[
+          VkKeyRow(label: 'TEST', controller: _testCtrl),
+          VkKeyRow(label: 'SERVICE', controller: _serviceCtrl),
+        ],
       ],
-    ]);
+    );
   }
 }

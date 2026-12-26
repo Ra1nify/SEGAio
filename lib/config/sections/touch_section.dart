@@ -11,7 +11,12 @@ class TouchSection extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
   final String gameType;
-  const TouchSection({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
+  const TouchSection({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+    this.gameType = '',
+  });
   @override
   State<TouchSection> createState() => _TouchSectionState();
 }
@@ -40,7 +45,12 @@ class _TouchSectionState extends State<TouchSection> implements ConfigSection {
   }
 
   @override
-  void dispose() { for (final c in _touchCtrl.values) c.dispose(); super.dispose(); }
+  void dispose() {
+    for (final c in _touchCtrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -62,7 +72,9 @@ class _TouchSectionState extends State<TouchSection> implements ConfigSection {
           _cursor = s.rawGetOrDefault('cursor', '1') == '1';
         }
       }
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -89,53 +101,126 @@ class _TouchSectionState extends State<TouchSection> implements ConfigSection {
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    if (kw.isNotEmpty && !'touch sensor debug'.contains(kw.toLowerCase())) return const SizedBox.shrink();
-
-    if (!_isMai2) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SwitchField(section: 'touch', field: 'enable', label: 'Enable Touch Screen', value: _enable,
-          onChanged: (v) => setState(() => _enable = v), searchKeyword: kw),
-        SwitchField(section: 'touch', field: 'remap', label: 'Remap Touch Input', value: _remap,
-          onChanged: (v) => setState(() => _remap = v), searchKeyword: kw),
-        SwitchField(section: 'touch', field: 'cursor', label: 'Show Cursor', value: _cursor,
-          onChanged: (v) => setState(() => _cursor = v), searchKeyword: kw),
-      ]);
+    if (kw.isNotEmpty && !'touch sensor debug'.contains(kw.toLowerCase())) {
+      return const SizedBox.shrink();
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        SwitchField(section: 'touch', field: 'p1Enable', label: 'Player 1 Touch', value: _p1Enable,
-          onChanged: (v) => setState(() => _p1Enable = v), searchKeyword: kw),
-        const SizedBox(width: 32),
-        SwitchField(section: 'touch', field: 'p2Enable', label: 'Player 2 Touch', value: _p2Enable,
-          onChanged: (v) => setState(() => _p2Enable = v), searchKeyword: kw),
-      ]),
-      Row(children: [
-        SwitchField(section: 'touch', field: 'p1DebugInput', label: 'P1 Debug Input', value: _p1Debug,
-          onChanged: (v) => setState(() => _p1Debug = v), searchKeyword: kw),
-        const SizedBox(width: 32),
-        SwitchField(section: 'touch', field: 'p2DebugInput', label: 'P2 Debug Input', value: _p2Debug,
-          onChanged: (v) => setState(() => _p2Debug = v), searchKeyword: kw),
-      ]),
-      const SizedBox(height: 8),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: _buildGrid('p1', 'Player 1')),
-        const SizedBox(width: 20),
-        Expanded(child: _buildGrid('p2', 'Player 2')),
-      ]),
-    ]);
+    if (!_isMai2) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'touch',
+            field: 'enable',
+            label: 'Enable Touch Screen',
+            value: _enable,
+            onChanged: (v) => setState(() => _enable = v),
+            searchKeyword: kw,
+          ),
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'touch',
+            field: 'remap',
+            label: 'Remap Touch Input',
+            value: _remap,
+            onChanged: (v) => setState(() => _remap = v),
+            searchKeyword: kw,
+          ),
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'touch',
+            field: 'cursor',
+            label: 'Show Cursor',
+            value: _cursor,
+            onChanged: (v) => setState(() => _cursor = v),
+            searchKeyword: kw,
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SwitchField(
+              projectPath: widget.projectPath,
+              section: 'touch',
+              field: 'p1Enable',
+              label: 'Player 1 Touch',
+              value: _p1Enable,
+              onChanged: (v) => setState(() => _p1Enable = v),
+              searchKeyword: kw,
+            ),
+            const SizedBox(width: 32),
+            SwitchField(
+              projectPath: widget.projectPath,
+              section: 'touch',
+              field: 'p2Enable',
+              label: 'Player 2 Touch',
+              value: _p2Enable,
+              onChanged: (v) => setState(() => _p2Enable = v),
+              searchKeyword: kw,
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            SwitchField(
+              projectPath: widget.projectPath,
+              section: 'touch',
+              field: 'p1DebugInput',
+              label: 'P1 Debug Input',
+              value: _p1Debug,
+              onChanged: (v) => setState(() => _p1Debug = v),
+              searchKeyword: kw,
+            ),
+            const SizedBox(width: 32),
+            SwitchField(
+              projectPath: widget.projectPath,
+              section: 'touch',
+              field: 'p2DebugInput',
+              label: 'P2 Debug Input',
+              value: _p2Debug,
+              onChanged: (v) => setState(() => _p2Debug = v),
+              searchKeyword: kw,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _buildGrid('p1', 'Player 1')),
+            const SizedBox(width: 20),
+            Expanded(child: _buildGrid('p2', 'Player 2')),
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _buildGrid(String prefix, String title) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 4),
-      for (final row in ['A', 'B', 'C', 'D', 'E'])
-        Row(children: [
-          SizedBox(width: 18, child: Text(row, style: const TextStyle(fontSize: 11))),
-          for (int c = 1; c <= 8; c++) Expanded(child: _cell('${prefix}Touch$row$c')),
-        ]),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        for (final row in ['A', 'B', 'C', 'D', 'E'])
+          Row(
+            children: [
+              SizedBox(
+                width: 18,
+                child: Text(row, style: const TextStyle(fontSize: 11)),
+              ),
+              for (int c = 1; c <= 8; c++)
+                Expanded(child: _cell('${prefix}Touch$row$c')),
+            ],
+          ),
+      ],
+    );
   }
 
   Widget _cell(String key) {
@@ -143,21 +228,32 @@ class _TouchSectionState extends State<TouchSection> implements ConfigSection {
     final t = FluentTheme.of(context);
     final has = ctrl.text.isNotEmpty && ctrl.text != '0x00';
     return GestureDetector(
-      onTap: () => VKMapper.scan(context, (hex) => setState(() => ctrl.text = hex)),
+      onTap: () =>
+          VKMapper.scan(context, (hex) => setState(() => ctrl.text = hex)),
       child: Container(
         margin: const EdgeInsets.all(1),
         height: 26,
         decoration: BoxDecoration(
-          color: has ? t.accentColor.withValues(alpha: 0.15) : t.micaBackgroundColor.withValues(alpha: 0.5),
+          color: has
+              ? t.accentColor.withValues(alpha: 0.15)
+              : t.micaBackgroundColor.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(3),
-          border: Border.all(color: has ? t.accentColor : t.resources.surfaceStrokeColorDefault, width: 0.5),
+          border: Border.all(
+            color: has ? t.accentColor : t.resources.surfaceStrokeColorDefault,
+            width: 0.5,
+          ),
         ),
         child: Center(
           child: FittedBox(
             fit: BoxFit.contain,
-            child: Text(has ? VKMapper.parse(ctrl.text) : key.substring(key.length - 2),
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600,
-                    color: has ? t.accentColor : Colors.grey)),
+            child: Text(
+              has ? VKMapper.parse(ctrl.text) : key.substring(key.length - 2),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: has ? t.accentColor : Colors.grey,
+              ),
+            ),
           ),
         ),
       ),

@@ -15,7 +15,12 @@ class Io4Section extends StatefulWidget {
   final String projectPath;
   final String searchKeyword;
   final String gameType;
-  const Io4Section({super.key, required this.projectPath, this.searchKeyword = '', this.gameType = ''});
+  const Io4Section({
+    super.key,
+    required this.projectPath,
+    this.searchKeyword = '',
+    this.gameType = '',
+  });
   @override
   State<Io4Section> createState() => _Io4SectionState();
 }
@@ -34,25 +39,52 @@ class _Io4SectionState extends State<Io4Section> implements ConfigSection {
   int _restrict = 128;
 
   bool get _showMouse => widget.gameType == 'mu3';
-  bool get _showMode => ['idac', 'ekt', 'sekito', 'swdc', 'tokyo'].contains(widget.gameType);
+  bool get _showMode =>
+      ['idac', 'ekt', 'sekito', 'swdc', 'tokyo'].contains(widget.gameType);
   bool get _showSw => widget.gameType == 'ekt' || widget.gameType == 'sekito';
-  bool get _showRestrict => ['idac', 'idz', 'swdc', 'tokyo'].contains(widget.gameType);
+  bool get _showRestrict =>
+      ['idac', 'idz', 'swdc', 'tokyo'].contains(widget.gameType);
   bool get _showMercury => widget.gameType == 'mercury';
   bool get _showMu3Keys => widget.gameType == 'mu3';
 
-  static const _mu3KeyNames = ['left1', 'left2', 'left3', 'leftSide', 'rightSide', 'right1', 'right2', 'right3', 'leftMenu', 'rightMenu'];
+  static const _mu3KeyNames = [
+    'left1',
+    'left2',
+    'left3',
+    'leftSide',
+    'rightSide',
+    'right1',
+    'right2',
+    'right3',
+    'leftMenu',
+    'rightMenu',
+  ];
 
   @override
   void initState() {
     super.initState();
-    for (final k in _mu3KeyNames) _mu3Keys[k] = TextEditingController();
+    for (final k in _mu3KeyNames) {
+      _mu3Keys[k] = TextEditingController();
+    }
     _load();
   }
 
   @override
   void dispose() {
-    for (final c in [_testCtrl, _serviceCtrl, _coinCtrl, _sw1Ctrl, _sw2Ctrl, _volUpCtrl, _volDownCtrl]) c.dispose();
-    for (final c in _mu3Keys.values) c.dispose();
+    for (final c in [
+      _testCtrl,
+      _serviceCtrl,
+      _coinCtrl,
+      _sw1Ctrl,
+      _sw2Ctrl,
+      _volUpCtrl,
+      _volDownCtrl,
+    ]) {
+      c.dispose();
+    }
+    for (final c in _mu3Keys.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -77,7 +109,9 @@ class _Io4SectionState extends State<Io4Section> implements ConfigSection {
           if (v != null && v.isNotEmpty) e.value.text = v;
         }
       }
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -85,49 +119,119 @@ class _Io4SectionState extends State<Io4Section> implements ConfigSection {
 
   @override
   Map<String, Map<String, String>> getConfigData() {
-    final m = <String, String>{ 'test': _testCtrl.text, 'service': _serviceCtrl.text, 'coin': _coinCtrl.text };
+    final m = <String, String>{
+      'test': _testCtrl.text,
+      'service': _serviceCtrl.text,
+      'coin': _coinCtrl.text,
+    };
     if (_showMouse) m['mouse'] = _mouse ? '1' : '0';
     if (_showMode) m['mode'] = _mode;
-    if (_showSw) { m['sw1'] = _sw1Ctrl.text; m['sw2'] = _sw2Ctrl.text; }
+    if (_showSw) {
+      m['sw1'] = _sw1Ctrl.text;
+      m['sw2'] = _sw2Ctrl.text;
+    }
     if (_showRestrict) m['restrict'] = _restrict.toString();
     if (_showMercury) {
       m['foreground'] = _foreground ? '1' : '0';
       m['volup'] = _volUpCtrl.text;
       m['voldown'] = _volDownCtrl.text;
     }
-    if (_showMu3Keys) { m.addAll(_mu3Keys.map((k, v) => MapEntry(k, v.text))); }
-    return { 'io4': m };
+    if (_showMu3Keys) {
+      m.addAll(_mu3Keys.map((k, v) => MapEntry(k, v.text)));
+    }
+    return {'io4': m};
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
     final kw = widget.searchKeyword;
-    if (kw.isNotEmpty && !'io4'.contains(kw.toLowerCase())) return const SizedBox.shrink();
+    if (kw.isNotEmpty && !'io4'.contains(kw.toLowerCase())) {
+      return const SizedBox.shrink();
+    }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      VkKeyRow(label: 'TEST', controller: _testCtrl),
-      VkKeyRow(label: 'SERVICE', controller: _serviceCtrl),
-      VkKeyRow(label: 'COIN', controller: _coinCtrl),
-      if (_showMouse) SwitchField(section: 'io4', field: 'mouse', label: 'Mouse Lever Emulation', value: _mouse, onChanged: (v) => setState(() => _mouse = v), searchKeyword: kw),
-      if (_showMode) SettingField(section: 'io4', field: 'mode', label: 'Input Mode', searchKeyword: kw,
-        child: ComboBox<String>(value: _mode, items: ['keyboard', 'xinput', 'dinput'].map((e) => ComboBoxItem(value: e, child: Text(e))).toList(),
-          onChanged: (v) => setState(() => _mode = v!))),
-      if (_showSw) ...[ VkKeyRow(label: 'SW1', controller: _sw1Ctrl), VkKeyRow(label: 'SW2', controller: _sw2Ctrl) ],
-      if (_showRestrict) SettingField(section: 'io4', field: 'restrict', label: 'Steering Restrict (max 128)', searchKeyword: kw,
-        child: SizedBox(width: 160, child: NumberBox<int>(value: _restrict,
-          onChanged: (v) { if (v != null) setState(() => _restrict = v); }, min: 0, max: 128,
-          mode: SpinButtonPlacementMode.inline))),
-      if (_showMercury) ...[
-        SwitchField(section: 'io4', field: 'foreground', label: 'Foreground Window', value: _foreground,
-          onChanged: (v) => setState(() => _foreground = v), searchKeyword: kw),
-        VkKeyRow(label: 'VOL UP', controller: _volUpCtrl),
-        VkKeyRow(label: 'VOL DOWN', controller: _volDownCtrl),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        VkKeyRow(label: 'TEST', controller: _testCtrl),
+        VkKeyRow(label: 'SERVICE', controller: _serviceCtrl),
+        VkKeyRow(label: 'COIN', controller: _coinCtrl),
+        if (_showMouse)
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'io4',
+            field: 'mouse',
+            label: 'Mouse Lever Emulation',
+            value: _mouse,
+            onChanged: (v) => setState(() => _mouse = v),
+            searchKeyword: kw,
+          ),
+        if (_showMode)
+          SettingField(
+            projectPath: widget.projectPath,
+            section: 'io4',
+            field: 'mode',
+            label: 'Input Mode',
+            searchKeyword: kw,
+            child: ComboBox<String>(
+              value: _mode,
+              items: [
+                'keyboard',
+                'xinput',
+                'dinput',
+              ].map((e) => ComboBoxItem(value: e, child: Text(e))).toList(),
+              onChanged: (v) => setState(() => _mode = v!),
+            ),
+          ),
+        if (_showSw) ...[
+          VkKeyRow(label: 'SW1', controller: _sw1Ctrl),
+          VkKeyRow(label: 'SW2', controller: _sw2Ctrl),
+        ],
+        if (_showRestrict)
+          SettingField(
+            projectPath: widget.projectPath,
+            section: 'io4',
+            field: 'restrict',
+            label: 'Steering Restrict (max 128)',
+            searchKeyword: kw,
+            child: SizedBox(
+              width: 160,
+              child: NumberBox<int>(
+                value: _restrict,
+                onChanged: (v) {
+                  if (v != null) setState(() => _restrict = v);
+                },
+                min: 0,
+                max: 128,
+                mode: SpinButtonPlacementMode.inline,
+              ),
+            ),
+          ),
+        if (_showMercury) ...[
+          SwitchField(
+            projectPath: widget.projectPath,
+            section: 'io4',
+            field: 'foreground',
+            label: 'Foreground Window',
+            value: _foreground,
+            onChanged: (v) => setState(() => _foreground = v),
+            searchKeyword: kw,
+          ),
+          VkKeyRow(label: 'VOL UP', controller: _volUpCtrl),
+          VkKeyRow(label: 'VOL DOWN', controller: _volDownCtrl),
+        ],
+        if (_showMu3Keys) ...[
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Key Bindings',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          for (final name in _mu3KeyNames)
+            VkKeyRow(label: name.toUpperCase(), controller: _mu3Keys[name]!),
+        ],
       ],
-      if (_showMu3Keys) ...[
-        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Key Bindings', style: TextStyle(fontWeight: FontWeight.w600))),
-        for (final name in _mu3KeyNames) VkKeyRow(label: name.toUpperCase(), controller: _mu3Keys[name]!),
-      ],
-    ]);
+    );
   }
 }
