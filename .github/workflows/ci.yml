@@ -97,10 +97,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # fluent_ui 4.16.0 targets Flutter 3.44.0 (see its CHANGELOG); the
+      # 3.41.6 stable SDK lacks ScrollCacheExtent/onReorderItem it uses.
+      # Keep this pin in step with the fluent_ui major/minor in pubspec.yaml.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.41.6'
+          flutter-version: '3.44.0'
           channel: 'stable'
           cache: true
 
