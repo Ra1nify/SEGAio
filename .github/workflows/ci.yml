@@ -176,8 +176,10 @@ jobs:
             Write-Host "  - $($_.Name) ($sizeMb MB)"
           }
 
+      # inputs.upload only carries a value on workflow_call; push/dispatch
+      # events have it empty, so gate on the event instead of the input alone.
       - name: Upload Build Artifact
-        if: ${{ inputs.upload }}
+        if: ${{ github.event_name != 'workflow_call' || inputs.upload }}
         uses: actions/upload-artifact@v7
         with:
           name: segaio-${{ needs.prepare.outputs.version }}-windows-x64
