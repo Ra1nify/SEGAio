@@ -595,25 +595,31 @@ class LauncherPageState extends State<LauncherPage> {
   Widget _buildLogPanel(_RunState rs) {
     final logHeight =
         (MediaQuery.of(context).size.height * 0.4).clamp(200.0, 420.0);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    // 终端例外：日志面板需要固定终端配色，仅此一处允许自定义色值，
+    // 随主题亮度在 GitHub dark/light 两组常量间切换。
+    final bg = isDark ? const Color(0xFF0D1117) : const Color(0xFFF6F8FA);
+    final fg = isDark ? const Color(0xFFE6EDF3) : const Color(0xFF1F2328);
+    final sub = isDark ? const Color(0xFF8B949E) : const Color(0xFF59636E);
     return Container(
       height: logHeight,
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1117),
+        color: bg,
         borderRadius: BorderRadius.circular(6),
       ),
       child: rs.logLines.isEmpty
-          ? const Text('No output yet.',
-              style: TextStyle(color: Color(0xFF8B949E), fontSize: 12))
+          ? Text('No output yet.',
+              style: TextStyle(color: sub, fontSize: 12))
           : ListView.builder(
               reverse: true, // 最新一行显示在最底部并保持可见
               itemCount: rs.logLines.length,
               itemBuilder: (context, i) => Text(
                 rs.logLines[rs.logLines.length - 1 - i],
-                style: const TextStyle(
-                    fontFamily: 'Consolas', fontSize: 11, color: Color(0xFFE6EDF3), height: 1.4),
+                style: TextStyle(
+                    fontFamily: 'Consolas', fontSize: 11, color: fg, height: 1.4),
               ),
             ),
     );
@@ -627,7 +633,12 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = running ? const Color(0xFF2EA043) : const Color(0xFF8B949E);
+    // 运行态用 fluent 语义绿；非运行用次要文本色（subtleFill 为填充色，
+    // 近透明，不适合文本/圆点）。theme 每帧取 resources，不用 const。
+    final theme = FluentTheme.of(context);
+    final color = running
+        ? Colors.green.normal
+        : theme.resources.textFillColorSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

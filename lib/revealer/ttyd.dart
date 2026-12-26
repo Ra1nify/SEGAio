@@ -1,5 +1,4 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/material.dart' as material;
 
 class TtydPage extends StatelessWidget {
   final List<String> lines;
@@ -14,8 +13,8 @@ class TtydPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme  = FluentTheme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final theme = FluentTheme.of(context);
+    final res   = theme.resources;
 
     final display = lines.isEmpty ? _mockLines() : lines;
     final content = display.join('\n');
@@ -27,9 +26,7 @@ class TtydPage extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.08),
+                color: res.dividerStrokeColorDefault,
               ),
             ),
           ),
@@ -38,7 +35,7 @@ class TtydPage extends StatelessWidget {
               Icon(
                 FluentIcons.command_prompt,
                 size:  10,
-                color: isDark ? Colors.grey[100] : Colors.grey[120],
+                color: res.textFillColorPrimary,
               ),
               const SizedBox(width: 10),
               Text(
@@ -46,7 +43,7 @@ class TtydPage extends StatelessWidget {
                 style: TextStyle(
                   fontSize:      11,
                   fontWeight:    FontWeight.w600,
-                  color:         isDark ? Colors.grey[100] : Colors.grey[120],
+                  color:         res.textFillColorPrimary,
                   letterSpacing: 0.5,
                   fontFamily:    'Segoe UI',
                 ),
@@ -56,7 +53,7 @@ class TtydPage extends StatelessWidget {
                 'LINES: ${display.length}',
                 style: TextStyle(
                   fontSize:   11,
-                  color:      isDark ? Colors.grey[120] : Colors.grey[140],
+                  color:      res.textFillColorSecondary,
                   fontFamily: 'Consolas',
                 ),
               ),
@@ -65,15 +62,13 @@ class TtydPage extends StatelessWidget {
         ),
 
         Expanded(
-          child: material.SingleChildScrollView(
+          child: SingleChildScrollView(
             padding:  const EdgeInsets.all(16),
-            physics:  const material.BouncingScrollPhysics(),
-            child: material.SelectableText(
+            physics:  const BouncingScrollPhysics(),
+            child: SelectableText(
               content,
               style: TextStyle(
-                color:         isDark
-                    ? const Color(0xFFD1D1D1)
-                    : const Color(0xFF454545),
+                color:         res.textFillColorPrimary,
                 fontFamily:    'Consolas',
                 fontSize:      12,
                 height:        1.5,

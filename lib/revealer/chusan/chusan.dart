@@ -1,7 +1,18 @@
-import 'package:flutter/material.dart';
 import 'dart:typed_data';
+
+import 'package:fluent_ui/fluent_ui.dart';
+
 // 确保指向正确的路径
 import '../inject.dart';
+
+// Brand active-state colors retained from the Material original so the
+// AIR (cyan) and slider (amber) indicators stay visually distinct.
+// Each is defined once here instead of scattering Material accent literals.
+const _kAirActiveColor = Color(0xFF18FFFF); // Material cyan accent
+const _kSliderActiveColor = Color(0xFFFFD740); // Material amber accent
+
+// Black label on the bright active fills above (contrast unchanged).
+const _kActiveLabelColor = Color(0xFF000000);
 
 class ChusanPage extends StatelessWidget {
   final Uint8List? rawData;
@@ -9,8 +20,6 @@ class ChusanPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     // 拿到数据：通过 Inject 层解析
     final data = ChusanGoInject(
       rawData ?? Uint8List(ChusanGoInject.kSize),
@@ -22,12 +31,12 @@ class ChusanPage extends StatelessWidget {
         children: [
           Expanded(
             flex: 40,
-            child: _TopSection(data: data, isDark: isDark),
+            child: _TopSection(data: data),
           ),
           const SizedBox(height: 12),
           Expanded(
             flex: 60,
-            child: _SliderSection(slider: data.slider, isDark: isDark),
+            child: _SliderSection(slider: data.slider),
           ),
         ],
       ),
@@ -37,14 +46,13 @@ class ChusanPage extends StatelessWidget {
 
 class _TopSection extends StatelessWidget {
   final ChusanData data;
-  final bool       isDark;
-  const _TopSection({required this.data, required this.isDark});
+  const _TopSection({required this.data});
 
   @override
   Widget build(BuildContext context) {
-    final base = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.05);
+    final res = FluentTheme.of(context).resources;
+    final base = res.subtleFillColorSecondary;
+    final inactiveLabel = res.textFillColorSecondary;
 
     // SERV/TEST reflect live data; COIN/CODE have no data in the
     // 34-byte protocol and stay inactive.
@@ -65,16 +73,13 @@ class _TopSection extends StatelessWidget {
               return Expanded(
                 child: _Cell(
                   margin: const EdgeInsets.symmetric(vertical: 2),
-                  color: active ? Colors.cyanAccent : base,
-                  isDark: isDark,
+                  color: active ? _kAirActiveColor : base,
                   child: Text(
                     label,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: active
-                          ? Colors.black
-                          : (isDark ? Colors.white24 : Colors.black26),
+                      color: active ? _kActiveLabelColor : inactiveLabel,
                     ),
                   ),
                 ),
@@ -93,15 +98,12 @@ class _TopSection extends StatelessWidget {
               return Expanded(
                 child: _Cell(
                   margin: const EdgeInsets.symmetric(vertical: 2),
-                  color: active ? Colors.cyanAccent : base,
-                  isDark: isDark,
+                  color: active ? _kAirActiveColor : base,
                   child: Text(
                     'AIR $logicNum',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: active
-                          ? Colors.black
-                          : (isDark ? Colors.white24 : Colors.black26),
+                      color: active ? _kActiveLabelColor : inactiveLabel,
                     ),
                   ),
                 ),
@@ -114,7 +116,6 @@ class _TopSection extends StatelessWidget {
         _SystemStatusPanel(
           test:    data.test,
           service: data.service,
-          isDark:  isDark,
         ),
       ],
     );
@@ -123,14 +124,13 @@ class _TopSection extends StatelessWidget {
 
 class _SliderSection extends StatelessWidget {
   final List<int> slider;
-  final bool      isDark;
-  const _SliderSection({required this.slider, required this.isDark});
+  const _SliderSection({required this.slider});
 
   @override
   Widget build(BuildContext context) {
-    final base = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.05);
+    final res = FluentTheme.of(context).resources;
+    final base = res.subtleFillColorSecondary;
+    final inactiveLabel = res.textFillColorSecondary;
 
     return Column(
       children: List.generate(2, (row) {
@@ -144,16 +144,13 @@ class _SliderSection extends StatelessWidget {
                 child: _Cell(
                   margin: const EdgeInsets.all(1.5),
                   radius: 2,
-                  color: active ? Colors.amberAccent : base,
-                  isDark: isDark,
+                  color: active ? _kSliderActiveColor : base,
                   child: FittedBox(
                     child: Text(
                       '$logicIndex',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: active
-                            ? Colors.black
-                            : (isDark ? Colors.white24 : Colors.black26),
+                        color: active ? _kActiveLabelColor : inactiveLabel,
                       ),
                     ),
                   ),
@@ -170,14 +167,12 @@ class _SliderSection extends StatelessWidget {
 class _Cell extends StatelessWidget {
   final Widget    child;
   final Color     color;
-  final bool      isDark;
   final EdgeInsets margin;
   final double    radius;
 
   const _Cell({
     required this.child,
     required this.color,
-    required this.isDark,
     this.margin = EdgeInsets.zero,
     this.radius = 4,
   });
@@ -191,7 +186,7 @@ class _Cell extends StatelessWidget {
         color:        color,
         borderRadius: BorderRadius.circular(radius),
         border:       Border.all(
-          color: isDark ? Colors.white10 : Colors.black12,
+          color: FluentTheme.of(context).resources.cardStrokeColorDefault,
         ),
       ),
       child: Center(child: child),
@@ -204,27 +199,22 @@ class _Cell extends StatelessWidget {
 class _SystemStatusPanel extends StatelessWidget {
   final bool test;
   final bool service;
-  final bool isDark;
   const _SystemStatusPanel({
     required this.test,
     required this.service,
-    required this.isDark,
   });
 
-  Widget _row(String label, bool active, Color base) {
+  Widget _row(String label, bool active, Color base, Color inactiveLabel) {
     return Expanded(
       child: _Cell(
         margin: const EdgeInsets.symmetric(vertical: 2),
-        color: active ? Colors.cyanAccent : base,
-        isDark: isDark,
+        color: active ? _kAirActiveColor : base,
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: active
-                ? Colors.black
-                : (isDark ? Colors.white24 : Colors.black26),
+            color: active ? _kActiveLabelColor : inactiveLabel,
           ),
         ),
       ),
@@ -233,35 +223,33 @@ class _SystemStatusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.05);
+    final theme = FluentTheme.of(context);
+    final res = theme.resources;
+    final base = res.subtleFillColorSecondary;
     return Container(
       width: 100,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.03),
+        color: res.cardBackgroundFillColorDefault,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.black12,
+          color: res.cardStrokeColorDefault,
         ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
           children: [
-            const Text(
+            Text(
               'SYSTEM',
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.blueAccent,
+                color: theme.accentColor.normal,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
-            _row('TEST', test, base),
-            _row('SERVICE', service, base),
+            _row('TEST', test, base, res.textFillColorSecondary),
+            _row('SERVICE', service, base, res.textFillColorSecondary),
           ],
         ),
       ),

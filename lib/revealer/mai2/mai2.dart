@@ -1,7 +1,18 @@
-import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:fluent_ui/fluent_ui.dart';
+
 import '../inject.dart';
+
+// Canvas painting cannot read FluentTheme resources, so the painter's
+// grey tones are the one accepted hard-coded exception. They are
+// consolidated here (rather than scattered in paint methods): the
+// inactive fill in dark/light, and the label colors.
+const _kPainterInactiveDark = Color(0xCCDDE3EE);
+const _kPainterInactiveLight = Color(0xCC64748B);
+const _kPainterLabelWhite = Color(0xFFFFFFFF);
+const _kPainterLabelInactiveLight = Color(0xFFF0F4FF);
 
 
 class Mai2Page extends StatefulWidget {
@@ -16,22 +27,27 @@ class Mai2Page extends StatefulWidget {
 class _Mai2PageState extends State<Mai2Page> {
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final theme = FluentTheme.of(context);
+    final brightness = theme.brightness;
 
     final data = Mai2GoInject(
       widget.rawData ?? Uint8List(Mai2GoInject.kSize),
     ).inject();
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
+    return Container(
+      color: Colors.transparent,
+      child: SafeArea(
         child: Center(
           child: AspectRatio(
             aspectRatio: 1.0,
             child: Padding(
               padding: const EdgeInsets.all(18.0),
               child: CustomPaint(
-                painter: Mai2Painter(data: data, brightness: brightness),
+                painter: Mai2Painter(
+                  data: data,
+                  brightness: brightness,
+                  activeColor: theme.accentColor.normal,
+                ),
                 child: Container(),
               ),
             ),
@@ -45,21 +61,29 @@ class _Mai2PageState extends State<Mai2Page> {
 class Mai2Painter extends CustomPainter {
   final Mai2Data   data;
   final Brightness brightness;
+  final Color      activeColor;
 
-  const Mai2Painter({required this.data, required this.brightness});
+  const Mai2Painter({
+    required this.data,
+    required this.brightness,
+    required this.activeColor,
+  });
 
   bool get _isDark => brightness == Brightness.dark;
 
   Color get _colorInactive => _isDark
-      ? const Color(0xCCDDE3EE)
-      : const Color(0xCC64748B);
+      ? _kPainterInactiveDark
+      : _kPainterInactiveLight;
+
+  // Active fill comes from the Fluent accent (passed in by the page);
+  // in dark mode it is lightened toward white to stay readable.
   Color get _colorActive => _isDark
-      ? const Color(0xFF1A3FFF)
-      : const Color(0xFF1030DD);
+      ? (Color.lerp(activeColor, _kPainterLabelWhite, 0.25) ?? activeColor)
+      : activeColor;
 
   Color _labelColor(bool active) {
-    if (active) return Colors.white;
-    return _isDark ? Colors.white : const Color(0xFFF0F4FF);
+    if (active) return _kPainterLabelWhite;
+    return _isDark ? _kPainterLabelWhite : _kPainterLabelInactiveLight;
   }
 
   static const double kRC   = 0.175;
@@ -291,6 +315,7 @@ class Mai2Painter extends CustomPainter {
   @override
   bool shouldRepaint(covariant Mai2Painter old) =>
       old.brightness != brightness ||
+          old.activeColor != activeColor ||
           old.data.a != data.a ||
           old.data.b != data.b ||
           old.data.c != data.c ||

@@ -34,6 +34,8 @@ class _SettingsPageState extends State<SettingsPage> {
   // segatools 版本
   String? _segatoolsVersion;
   bool _segatoolsExpanded = false;
+  final GlobalKey<ExpanderState> _segatoolsExpanderKey =
+      GlobalKey<ExpanderState>();
   bool _updating = false;
   int _downloadProgress = 0;
   bool _silentLaunch = false;
@@ -132,7 +134,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _resetSegatools() async {
     await SegatoolsUpdater.reset();
-    if (mounted) setState(() { _segatoolsVersion = null; _segatoolsExpanded = false; });
+    if (!mounted) return;
+    setState(() => _segatoolsVersion = null);
+    // Expander 为非受控控件：initiallyExpanded 仅决定初值，后续收起须经
+    // ExpanderState.isExpanded 程序化驱动；其 onStateChanged 回写
+    // _segatoolsExpanded=false（与原自定义展开的复位语义一致）。
+    _segatoolsExpanderKey.currentState?.isExpanded = false;
   }
 
   @override
@@ -295,51 +302,38 @@ class _SettingsPageState extends State<SettingsPage> {
             _SectionHeader(text: loc.segatoolsVersionTitle),
             const SizedBox(height: 4),
             Card(
-              borderRadius: BorderRadius.circular(8),child: Column(children: [
-              ListTile(
-                title: Row(children: [
-                  const Icon(FluentIcons.save, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _updating
-                        ? Row(children: [
-                            Expanded(child: ProgressBar(value: _downloadProgress.toDouble())),
-                            const SizedBox(width: 12),
-                            Text('$_downloadProgress%', style: const TextStyle(fontSize: 12)),
-                          ])
-                        : Text(_segatoolsVersion ?? loc.noData),
+              borderRadius: BorderRadius.circular(8),
+              // 外层 Card 保持原样包裹；Expander 用 fluent_ui 默认边框/背景，不另加边框样式。
+              child: Expander(
+                key: _segatoolsExpanderKey,
+                leading: const Icon(FluentIcons.save, size: 16),
+                header: _updating
+                    ? Row(children: [
+                        Expanded(child: ProgressBar(value: _downloadProgress.toDouble())),
+                        const SizedBox(width: 12),
+                        Text('$_downloadProgress%', style: const TextStyle(fontSize: 12)),
+                      ])
+                    : Text(_segatoolsVersion ?? loc.noData),
+                initiallyExpanded: _segatoolsExpanded,
+                onStateChanged: (v) => setState(() => _segatoolsExpanded = v),
+                content: Row(children: [
+                  Expanded(child: FilledButton(
+                    onPressed: _updating ? null : _onlineUpdate,
+                    child: _updating ? const SizedBox(width: 16, height: 16, child: ProgressRing(strokeWidth: 2)) : Text(loc.onlineUpdate),
+                  )),
+                  const SizedBox(width: 12),
+                  Expanded(child: Button(
+                    onPressed: _updating ? null : _localUpdate,
+                    child: Text(loc.localUpdate),
+                  )),
+                  const SizedBox(width: 12),
+                  Button(
+                    onPressed: _updating ? null : _resetSegatools,
+                    child: Text(loc.reset),
                   ),
                 ]),
-                trailing: IconButton(
-                  icon: Icon(_segatoolsExpanded ? FluentIcons.chevron_up : FluentIcons.chevron_down),
-                  onPressed: () => setState(() => _segatoolsExpanded = !_segatoolsExpanded),
-                ),
               ),
-              if (_segatoolsExpanded) ...[
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Column(children: [
-                    Row(children: [
-                      Expanded(child: FilledButton(
-                        onPressed: _updating ? null : _onlineUpdate,
-                        child: _updating ? const SizedBox(width: 16, height: 16, child: ProgressRing(strokeWidth: 2)) : Text(loc.onlineUpdate),
-                      )),
-                      const SizedBox(width: 12),
-                      Expanded(child: Button(
-                        onPressed: _updating ? null : _localUpdate,
-                        child: Text(loc.localUpdate),
-                      )),
-                      const SizedBox(width: 12),
-                      Button(
-                        onPressed: _updating ? null : _resetSegatools,
-                        child: Text(loc.reset),
-                      ),
-                    ]),
-                  ]),
-                ),
-              ],
-            ])),
+            ),
             const SizedBox(height: 32),
           ],
             ),

@@ -1,6 +1,14 @@
-import 'package:flutter/material.dart';
 import 'dart:typed_data';
+
+import 'package:fluent_ui/fluent_ui.dart';
+
 import '../inject.dart';
+
+// Brand active-state colors retained from the Material original (blue
+// square buttons, red L/R rect buttons). Each is defined once here
+// instead of scattering Material accent literals.
+const _kButtonActiveColor = Color(0xFF448AFF); // Material blue accent
+const _kRectButtonActiveColor = Color(0xFFFF5252); // Material red accent
 
 class Mu3Page extends StatelessWidget {
   final Uint8List? rawData;
@@ -8,7 +16,6 @@ class Mu3Page extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final data = Mu3GoInject(
       rawData ?? Uint8List(Mu3GoInject.kSize),
     ).inject();
@@ -21,9 +28,9 @@ class Mu3Page extends StatelessWidget {
             height: 100,
             child: Row(
               children: [
-                _SideButtons(isDark: isDark),
+                const _SideButtons(),
                 const Expanded(child: SizedBox()),
-                _AccessCodePanel(isDark: isDark),
+                const _AccessCodePanel(),
               ],
             ),
           ),
@@ -34,9 +41,9 @@ class Mu3Page extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Column(
               children: [
-                _StickBar(value: data.stick, isDark: isDark),
+                _StickBar(value: data.stick),
                 const Spacer(flex: 1),
-                _ButtonLayout(buttons: data.buttons, isDark: isDark),
+                _ButtonLayout(buttons: data.buttons),
                 const Spacer(flex: 2),
               ],
             ),
@@ -48,15 +55,13 @@ class Mu3Page extends StatelessWidget {
 }
 
 class _SideButtons extends StatelessWidget {
-  final bool isDark;
-  const _SideButtons({required this.isDark});
+  const _SideButtons();
 
   @override
   Widget build(BuildContext context) {
     const labels   = ['COIN', 'SERV', 'TEST', 'CODE'];
-    final baseColor = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.05);
+    final res = FluentTheme.of(context).resources;
+    final baseColor = res.subtleFillColorSecondary;
 
     return SizedBox(
       width: 70,
@@ -69,7 +74,7 @@ class _SideButtons extends StatelessWidget {
                 color:        baseColor,
                 borderRadius: BorderRadius.circular(4),
                 border:       Border.all(
-                  color: isDark ? Colors.white10 : Colors.black12,
+                  color: res.cardStrokeColorDefault,
                 ),
               ),
               child: Center(
@@ -78,7 +83,7 @@ class _SideButtons extends StatelessWidget {
                   style: TextStyle(
                     fontSize:   11,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white24 : Colors.black26,
+                    color: res.textFillColorSecondary,
                   ),
                 ),
               ),
@@ -92,28 +97,27 @@ class _SideButtons extends StatelessWidget {
 
 
 class _AccessCodePanel extends StatelessWidget {
-  final bool isDark;
-  const _AccessCodePanel({required this.isDark});
+  const _AccessCodePanel();
 
   @override
   Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final res = theme.resources;
     return Container(
       width: 100,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.03),
+        color: res.cardBackgroundFillColorDefault,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+        border: Border.all(color: res.cardStrokeColorDefault),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text(
+          Text(
             'ACCESS CODE',
             style: TextStyle(
               fontSize: 11,
-              color: Colors.blueAccent,
+              color: theme.accentColor.normal,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -124,7 +128,7 @@ class _AccessCodePanel extends StatelessWidget {
             style: TextStyle(
               fontSize:   12,
               fontFamily: 'monospace',
-              color:  isDark ? Colors.white24 : Colors.black38,
+              color:  res.textFillColorSecondary,
               height: 1.2,
             ),
           ),
@@ -136,20 +140,18 @@ class _AccessCodePanel extends StatelessWidget {
 
 class _StickBar extends StatelessWidget {
   final int  value;
-  final bool isDark;
-  const _StickBar({required this.value, required this.isDark});
+  const _StickBar({required this.value});
 
   @override
   Widget build(BuildContext context) {
+    final res = FluentTheme.of(context).resources;
     return Container(
       width:  double.infinity,
       height: 40,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05),
+        color: res.subtleFillColorSecondary,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+        border: Border.all(color: res.cardStrokeColorDefault),
       ),
       child: Center(
         child: Text(
@@ -159,7 +161,7 @@ class _StickBar extends StatelessWidget {
             fontFamily:    'Consolas',
             fontWeight:    FontWeight.bold,
             letterSpacing: 1.5,
-            color: isDark ? Colors.white30 : Colors.black26,
+            color: res.textFillColorSecondary,
           ),
         ),
       ),
@@ -170,24 +172,23 @@ class _StickBar extends StatelessWidget {
 
 class _ButtonLayout extends StatelessWidget {
   final List<bool> buttons;
-  final bool       isDark;
-  const _ButtonLayout({required this.buttons, required this.isDark});
+  const _ButtonLayout({required this.buttons});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _RectButton(label: 'L', active: buttons[0], isDark: isDark),
+        _RectButton(label: 'L', active: buttons[0]),
         const SizedBox(width: 40),
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                _SqButton(label: '7', active: buttons[7], isDark: isDark),
+                _SqButton(label: '7', active: buttons[7]),
                 const SizedBox(width: 140),
-                _SqButton(label: '8', active: buttons[8], isDark: isDark),
+                _SqButton(label: '8', active: buttons[8]),
               ],
             ),
             const SizedBox(height: 16),
@@ -197,14 +198,13 @@ class _ButtonLayout extends StatelessWidget {
                     (i) => _SqButton(
                   label:  '${i + 1}',
                   active: buttons[i + 1],
-                  isDark: isDark,
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(width: 40),
-        _RectButton(label: 'R', active: buttons[6], isDark: isDark),
+        _RectButton(label: 'R', active: buttons[6]),
       ],
     );
   }
@@ -213,27 +213,24 @@ class _ButtonLayout extends StatelessWidget {
 class _SqButton extends StatelessWidget {
   final String label;
   final bool   active;
-  final bool   isDark;
   const _SqButton({
     required this.label,
     required this.active,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
+    final res = FluentTheme.of(context).resources;
     return Container(
       width:  75,
       height: 75,
       margin: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: active
-            ? Colors.blueAccent
-            : (isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05)),
+            ? _kButtonActiveColor
+            : res.subtleFillColorSecondary,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+        border: Border.all(color: res.cardStrokeColorDefault),
       ),
       child: Center(
         child: Text(
@@ -241,7 +238,7 @@ class _SqButton extends StatelessWidget {
           style: TextStyle(
             fontSize:   22,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white24 : Colors.black26,
+            color: res.textFillColorSecondary,
           ),
         ),
       ),
@@ -252,27 +249,24 @@ class _SqButton extends StatelessWidget {
 class _RectButton extends StatelessWidget {
   final String label;
   final bool   active;
-  final bool   isDark;
   const _RectButton({
     required this.label,
     required this.active,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
+    final res = FluentTheme.of(context).resources;
     return Container(
       width:  75,
       height: 170,
       decoration: BoxDecoration(
         color: active
-            ? Colors.redAccent.withValues(alpha: 0.7)
-            : (isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.03)),
+            ? _kRectButtonActiveColor.withValues(alpha: 0.7)
+            : res.cardBackgroundFillColorDefault,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.black12,
+          color: res.cardStrokeColorDefault,
           width: 2,
         ),
       ),
@@ -282,7 +276,7 @@ class _RectButton extends StatelessWidget {
           style: TextStyle(
             fontSize:   32,
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white24 : Colors.black26,
+            color: res.textFillColorSecondary,
           ),
         ),
       ),

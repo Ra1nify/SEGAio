@@ -9,6 +9,7 @@ import '../shared/project_store.dart';
 import '../shared/ini_reader.dart';
 import '../shared/app_paths.dart';
 import '../config/registry.dart';
+import '../config/field_tooltips.dart';
 import '../services/segatools_updater.dart';
 import '../services/app_settings.dart';
 import '../shared/ini_writer.dart';
@@ -439,6 +440,56 @@ class _ConfigPageState extends State<ConfigPage> {
     }
   }
 
+  /// AutoSuggestBox 建议集（build 时按当前 GameType 生成）：各 section 的
+  /// displayLabel（如 [vfs]）加 fieldTooltips 中以该 section 为前缀的字段名
+  /// 后半段（key 形如 'vfs.amfs'，取 '.' 后半），去重排序。
+  List<AutoSuggestBoxItem<String>> _searchSuggestionsFor(GameType? gt) {
+    if (gt == null) return const [];
+    final values = <String>{};
+    for (final s in gt.sections) {
+      values.add(s.displayLabel);
+      final prefix = '${s.name}.';
+      for (final key in fieldTooltips.keys) {
+        if (key.startsWith(prefix)) {
+          values.add(key.substring(prefix.length));
+        }
+      }
+    }
+    final sorted = values.toList()..sort();
+    return [
+      for (final v in sorted) AutoSuggestBoxItem<String>(value: v, label: v),
+    ];
+  }
+
+  /// 详情页/测试页共用的搜索框：复用现有 _searchController 与清除逻辑。
+  /// AutoSuggestBox 无 suffix/textEditingController 参数：控制器用 controller，
+  /// 原 suffix 对应 trailingIcon；并关掉其自带清除按钮以免双清除按钮。
+  Widget _buildSearchBox(List<AutoSuggestBoxItem<String>> suggestions) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 200, minWidth: 80),
+      child: AutoSuggestBox<String>(
+        items: suggestions,
+        controller: _searchController,
+        placeholder: 'Search...',
+        clearButtonEnabled: false,
+        trailingIcon: _searchKeyword.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(FluentIcons.search, size: 14))
+            : IconButton(
+                icon: const Icon(FluentIcons.clear, size: 10),
+                onPressed: () => setState(() {
+                  _searchController.clear();
+                  _searchKeyword = "";
+                }),
+              ),
+        onChanged: (text, reason) => setState(() => _searchKeyword = text),
+        onSelected: (item) =>
+            setState(() => _searchKeyword = item.value ?? item.label),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
@@ -502,25 +553,8 @@ class _ConfigPageState extends State<ConfigPage> {
               ],
               const SizedBox(width: 12),
               Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 200, minWidth: 80),
-                  child: TextBox(
-                    controller: _searchController,
-                    placeholder: 'Search...',
-                    suffix: _searchKeyword.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(FluentIcons.search, size: 14))
-                        : IconButton(
-                            icon: const Icon(FluentIcons.clear, size: 10),
-                            onPressed: () => setState(() {
-                              _searchController.clear();
-                              _searchKeyword = "";
-                            }),
-                          ),
-                    onChanged: (v) => setState(() => _searchKeyword = v),
-                  ),
-                ),
+                child: _buildSearchBox(_searchSuggestionsFor(
+                    findGameTypeById(_selectedProject!.type))),
               ),
             ],
           ),
@@ -877,25 +911,7 @@ class _ConfigPageState extends State<ConfigPage> {
             ],
             const SizedBox(width: 12),
             Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 200, minWidth: 80),
-                child: TextBox(
-                  controller: _searchController,
-                  placeholder: 'Search...',
-                  suffix: _searchKeyword.isEmpty
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(FluentIcons.search, size: 14))
-                      : IconButton(
-                          icon: const Icon(FluentIcons.clear, size: 10),
-                          onPressed: () => setState(() {
-                            _searchController.clear();
-                            _searchKeyword = "";
-                          }),
-                        ),
-                  onChanged: (v) => setState(() => _searchKeyword = v),
-                ),
-              ),
+              child: _buildSearchBox(_searchSuggestionsFor(gt)),
             ),
           ],
         ),

@@ -38,6 +38,7 @@ void main() async {
       : themeMode == ThemeMode.dark;
 
   windowManager.waitUntilReadyToShow().then((_) async {
+    await windowManager.setSize(const Size(1180, 760));
     await windowManager.setBackgroundColor(Colors.transparent);
     await windowManager.show();
     await flutter_acrylic.Window.setEffect(
@@ -53,15 +54,15 @@ void main() async {
   ));
 }
 
+// 品牌强调色：刻意偏离系统强调色的唯一单点定义（WinUI 规范允许页面/应用级偏离，
+// 但必须单点收拢，不得在各处散列硬编码）。
 const Color _fluentAccent = Color(0xFF0078D4);
 
 FluentThemeData _buildTheme(Brightness brightness) {
-  final isDark = brightness == Brightness.dark;
   return FluentThemeData(
     brightness: brightness,
     accentColor: _fluentAccent.toAccentColor(),
     scaffoldBackgroundColor: Colors.transparent,
-    cardColor: Color(isDark ? 0x10FFFFFF : 0x30FFFFFF),
     navigationPaneTheme: NavigationPaneThemeData(
       backgroundColor: Colors.transparent,
     ),
