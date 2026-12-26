@@ -135,9 +135,7 @@ class ImportDialog {
                       Button(
                         child: const Icon(FluentIcons.folder_search),
                         onPressed: () async {
-                          final dir = await FilePicker.getDirectoryPath(
-                            lockParentWindow: true,
-                          );
+                          final dir = (await FilePicker.pickDirectory())?.toFilePath();
                           if (dir != null && dialogContext.mounted) {
                             pathController.text = dir;
                             applyDetection(dir, setDialogState);
@@ -417,9 +415,7 @@ class ImportDialog {
                       Button(
                         child: const Icon(FluentIcons.folder_search),
                         onPressed: () async {
-                          final dir = await FilePicker.getDirectoryPath(
-                            lockParentWindow: true,
-                          );
+                          final dir = (await FilePicker.pickDirectory())?.toFilePath();
                           if (dir != null) {
                             setDialogState(() {
                               pathController.text = dir;

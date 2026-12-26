@@ -111,11 +111,11 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _localUpdate() async {
     final result = await FilePicker.pickFiles(
       type: FileType.custom, allowedExtensions: ['zip']);
-    if (result == null || result.files.single.path == null) return;
+    if (result.isEmpty || result.single.path == null) return;
 
     setState(() => _updating = true);
     try {
-      final v = await SegatoolsUpdater.localUpdate(result.files.single.path!);
+      final v = await SegatoolsUpdater.localUpdate(result.single.path!);
       if (mounted) {
         setState(() { _segatoolsVersion = v; _updating = false; });
         displayInfoBar(context, builder: (c, close) => InfoBar(

@@ -138,11 +138,11 @@ class _ChuniioSectionState extends State<ChuniioSection>
       allowedExtensions: ['dll'],
       type: FileType.custom,
     );
-    if (r != null) {
+    if (r.isNotEmpty) {
       setState(
         () => c.text = widget.isGlobalRelative
-            ? p.relative(r.files.single.path!, from: widget.projectPath)
-            : p.normalize(r.files.single.path!),
+            ? p.relative(r.single.path!, from: widget.projectPath)
+            : p.normalize(r.single.path!),
       );
     }
   }

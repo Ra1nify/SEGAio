@@ -151,14 +151,13 @@ class ProjectDialogs {
                       Button(
                         child: const Icon(FluentIcons.folder_search),
                         onPressed: () async {
-                          FilePickerResult? result = await FilePicker.pickFiles(
+                          final result = await FilePicker.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: ['ini'],
-                            lockParentWindow: true,
                           );
 
-                          if (result != null && result.files.single.path != null) {
-                            final filePath = result.files.single.path!;
+                          if (result.isNotEmpty && result.single.path != null) {
+                            final filePath = result.single.path!;
                             final fileName = p.basename(filePath);
 
                             if (fileName.toLowerCase() == 'segatools.ini') {

@@ -133,20 +133,23 @@ if ($Installer) {
     Write-Host ""
     Write-Host ">>> Stage 4: Building installer..." -ForegroundColor Cyan
 
+    # Prefer a full Inno Setup install under Program Files over PATH: a
+    # Chocolatey ISCC shim (Inno 6, minimal install without extra language
+    # files such as ChineseSimplified.isl) would otherwise shadow Inno 7.
     $iscc = $null
-    $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
-    if ($cmd) { $iscc = $cmd.Source }
+    $candidates = @(
+        "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
+        "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        "C:\Program Files\Inno Setup 6\ISCC.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) { $iscc = $candidate; break }
+    }
 
     if (-not $iscc) {
-        $candidates = @(
-            "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
-            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
-            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-            "C:\Program Files\Inno Setup 6\ISCC.exe"
-        )
-        foreach ($candidate in $candidates) {
-            if (Test-Path $candidate) { $iscc = $candidate; break }
-        }
+        $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+        if ($cmd) { $iscc = $cmd.Source }
     }
 
     if (-not $iscc) {

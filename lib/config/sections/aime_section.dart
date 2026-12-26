@@ -119,7 +119,7 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
                       Button(
                         child: const Icon(FluentIcons.folder_search),
                         onPressed: () async {
-                          final r = await FilePicker.getDirectoryPath();
+                          final r = (await FilePicker.pickDirectory())?.toFilePath();
                           if (r != null) {
                             setSt(
                               () => pathCtrl.text = widget.isGlobalRelative
@@ -232,14 +232,14 @@ class _AimeSectionState extends State<AimeSection> implements ConfigSection {
                 child: const Icon(FluentIcons.file_system),
                 onPressed: () async {
                   final r = await FilePicker.pickFiles();
-                  if (r != null) {
+                  if (r.isNotEmpty) {
                     setState(
                       () => _pathCtrl.text = widget.isGlobalRelative
                           ? p.relative(
-                              r.files.single.path!,
+                              r.single.path!,
                               from: widget.projectPath,
                             )
-                          : p.normalize(r.files.single.path!),
+                          : p.normalize(r.single.path!),
                     );
                   }
                 },

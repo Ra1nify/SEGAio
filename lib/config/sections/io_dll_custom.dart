@@ -59,11 +59,11 @@ class _IoDllCustomState extends State<IoDllCustom> implements ConfigSection {
       allowedExtensions: ['dll'],
       type: FileType.custom,
     );
-    if (r != null) {
+    if (r.isNotEmpty) {
       setState(
         () => _ctrl.text = widget.isGlobalRelative
-            ? p.relative(r.files.single.path!, from: widget.projectPath)
-            : p.normalize(r.files.single.path!),
+            ? p.relative(r.single.path!, from: widget.projectPath)
+            : p.normalize(r.single.path!),
       );
     }
   }

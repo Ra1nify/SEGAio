@@ -93,7 +93,7 @@ class _VfsSectionState extends State<VfsSection> implements ConfigSection {
       : p.normalize(picked);
 
   Future<void> _pick(TextEditingController c) async {
-    final sel = await FilePicker.getDirectoryPath();
+    final sel = (await FilePicker.pickDirectory())?.toFilePath();
     if (sel != null) {
       c.text = _fmt(sel);
       _validate();
