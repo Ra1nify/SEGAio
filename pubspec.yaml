@@ -29,6 +29,7 @@ dependencies:
   flutter_svg: ^2.3.0
   cupertino_icons: ^2.0.0
   archive: ^4.0.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
