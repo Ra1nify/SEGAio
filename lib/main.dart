@@ -20,7 +20,11 @@ import 'l10n/generated/app_localizations.dart';
 class _NoScrollbarBehavior extends FluentScrollBehavior {
   const _NoScrollbarBehavior();
   @override
-  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) => child;
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }
 
 void main() async {
@@ -41,17 +45,16 @@ void main() async {
     await windowManager.setSize(const Size(1180, 760));
     await windowManager.setBackgroundColor(Colors.transparent);
     await windowManager.show();
-    await flutter_acrylic.Window.setEffect(
-      effect: windowEffect,
-      dark: isDark,
-    );
+    await flutter_acrylic.Window.setEffect(effect: windowEffect, dark: isDark);
   });
 
-  runApp(MyApp(
-    initialThemeMode: themeMode,
-    initialWindowEffect: windowEffect,
-    initialLocale: locale,
-  ));
+  runApp(
+    MyApp(
+      initialThemeMode: themeMode,
+      initialWindowEffect: windowEffect,
+      initialLocale: locale,
+    ),
+  );
 }
 
 // 品牌强调色：刻意偏离系统强调色的唯一单点定义（WinUI 规范允许页面/应用级偏离，
@@ -124,13 +127,11 @@ class _MyAppState extends State<MyApp> {
   }
 
   Future<void> _applyWindowEffect() async {
-    final isDark = _themeMode == ThemeMode.dark ||
+    final isDark =
+        _themeMode == ThemeMode.dark ||
         (_themeMode == ThemeMode.system &&
             PlatformDispatcher.instance.platformBrightness == Brightness.dark);
-    await flutter_acrylic.Window.setEffect(
-      effect: _windowEffect,
-      dark: isDark,
-    );
+    await flutter_acrylic.Window.setEffect(effect: _windowEffect, dark: isDark);
   }
 
   @override
@@ -179,8 +180,16 @@ class _MainNavigationState extends State<MainNavigation> {
   // 默认打开设置页（NavigationPane 计数含 footer，3=Settings 页）
   int _currentIndex = 3;
 
+  // 自维护侧边栏展开态：fluent_ui 内置 toggle 在 expanded/auto 模式下
+  // 直接 return（toggleCompactOpenMode 仅 compact 生效），宽窗口下按了无反应。
+  bool _paneExpanded = true;
+
   void _navigateTo(int index) {
     setState(() => _currentIndex = index);
+  }
+
+  void _togglePane() {
+    setState(() => _paneExpanded = !_paneExpanded);
   }
 
   @override
@@ -192,47 +201,68 @@ class _MainNavigationState extends State<MainNavigation> {
         Expanded(
           child: NavigationView(
             pane: NavigationPane(
-        selected: _currentIndex,
-        onChanged: _navigateTo,
-        displayMode: PaneDisplayMode.auto,
-        toggleable: true,
-        size: const NavigationPaneSize(
-          openMaxWidth: 150,
-          openMinWidth: 50,
-        ),
-        items: [
-          PaneItem(
-            icon: const Icon(FluentIcons.home),
-            title: Text(loc.launcher),
-            body: LauncherPage(onNavigate: (i) => _navigateTo(i)),
-          ),
-          PaneItem(
-            key: const ValueKey('config'),
-            icon: const Icon(FluentIcons.page_list),
-            title: Text(loc.manageConfig),
-            body: ConfigPage(title: loc.manageConfig),
-          ),
-          PaneItem(
-            key: const ValueKey('revealer'),
-            icon: const Icon(FluentIcons.view_all),
-            title: Text(loc.revealer),
-            body: const RevealerPage(),
-          ),
-        ],
-        footerItems: [
-          PaneItem(
-            icon: const Icon(FluentIcons.settings),
-            title: Text(loc.settings),
-            body: SettingsPage(
-              currentThemeMode: widget.currentThemeMode,
-              onThemeModeChange: widget.onThemeModeChange,
-              onLocaleChange: widget.onLocaleChange,
-              currentWindowEffect: widget.currentWindowEffect,
-              onWindowEffectChange: widget.onWindowEffectChange,
-            ),
-          ),
-          PaneItemSeparator(),
-            ],
+              selected: _currentIndex,
+              onChanged: _navigateTo,
+              displayMode: _paneExpanded
+                  ? PaneDisplayMode.expanded
+                  : PaneDisplayMode.compact,
+              toggleable: false,
+              header: Align(
+                alignment: _paneExpanded
+                    ? Alignment.centerRight
+                    : Alignment.center,
+                child: Tooltip(
+                  message: _paneExpanded
+                      ? loc.collapseSidebar
+                      : loc.expandSidebar,
+                  child: IconButton(
+                    icon: Icon(
+                      _paneExpanded
+                          ? FluentIcons.chevron_left
+                          : FluentIcons.chevron_right,
+                      size: 14,
+                    ),
+                    onPressed: _togglePane,
+                  ),
+                ),
+              ),
+              size: const NavigationPaneSize(
+                openMaxWidth: 150,
+                openMinWidth: 50,
+              ),
+              items: [
+                PaneItem(
+                  icon: const Icon(FluentIcons.home),
+                  title: Text(loc.launcher),
+                  body: LauncherPage(onNavigate: (i) => _navigateTo(i)),
+                ),
+                PaneItem(
+                  key: const ValueKey('config'),
+                  icon: const Icon(FluentIcons.page_list),
+                  title: Text(loc.manageConfig),
+                  body: ConfigPage(title: loc.manageConfig),
+                ),
+                PaneItem(
+                  key: const ValueKey('revealer'),
+                  icon: const Icon(FluentIcons.view_all),
+                  title: Text(loc.revealer),
+                  body: const RevealerPage(),
+                ),
+              ],
+              footerItems: [
+                PaneItem(
+                  icon: const Icon(FluentIcons.settings),
+                  title: Text(loc.settings),
+                  body: SettingsPage(
+                    currentThemeMode: widget.currentThemeMode,
+                    onThemeModeChange: widget.onThemeModeChange,
+                    onLocaleChange: widget.onLocaleChange,
+                    currentWindowEffect: widget.currentWindowEffect,
+                    onWindowEffectChange: widget.onWindowEffectChange,
+                  ),
+                ),
+                PaneItemSeparator(),
+              ],
             ),
           ),
         ),
@@ -250,10 +280,7 @@ class _StatusBar extends StatefulWidget {
   final VoidCallback onGoSegatools;
   final VoidCallback onGoConfig;
 
-  const _StatusBar({
-    required this.onGoSegatools,
-    required this.onGoConfig,
-  });
+  const _StatusBar({required this.onGoSegatools, required this.onGoConfig});
 
   @override
   State<_StatusBar> createState() => _StatusBarState();
@@ -308,9 +335,7 @@ class _StatusBarState extends State<_StatusBar> {
     try {
       final latest = await SegatoolsUpdater.fetchLatestTag();
       if (!mounted) return;
-      if (latest != null &&
-          _segatoolsTag != null &&
-          latest != _segatoolsTag) {
+      if (latest != null && _segatoolsTag != null && latest != _segatoolsTag) {
         setState(() => _segatoolsHasUpdate = true);
       }
     } catch (_) {}
@@ -338,8 +363,7 @@ class _StatusBarState extends State<_StatusBar> {
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
     final caption = theme.typography.caption;
-    final borderColor =
-        (caption?.color ?? Colors.grey).withValues(alpha: 0.25);
+    final borderColor = (caption?.color ?? Colors.grey).withValues(alpha: 0.25);
     final segatoolsText = 'segatools: ${_segatoolsVersion ?? '未下载'}';
     final chuniioText =
         'chuniio-rs: ${_chuniioVersion ?? '未下载'}${_chuniioHasUpdate ? ' ·有新版' : ''}';
@@ -350,9 +374,7 @@ class _StatusBarState extends State<_StatusBar> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        border: Border(
-          top: BorderSide(color: borderColor),
-        ),
+        border: Border(top: BorderSide(color: borderColor)),
       ),
       child: Row(
         children: [
@@ -364,10 +386,7 @@ class _StatusBarState extends State<_StatusBar> {
               children: [
                 Text(segatoolsText, style: caption),
                 if (_segatoolsHasUpdate)
-                  Text(
-                    ' ·有新版',
-                    style: caption?.copyWith(color: Colors.orange),
-                  ),
+                  Text(' ·有新版', style: caption?.copyWith(color: Colors.orange)),
               ],
             ),
           ),
@@ -385,10 +404,7 @@ class _StatusBarState extends State<_StatusBar> {
           const Spacer(),
           Text('项目: ${_store.projects.length}', style: caption),
           const SizedBox(width: 16),
-          Text(
-            'Revealer: ${_revealerRunning ? '读取中' : '已停止'}',
-            style: caption,
-          ),
+          Text('Revealer: ${_revealerRunning ? '读取中' : '已停止'}', style: caption),
         ],
       ),
     );

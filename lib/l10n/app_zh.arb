@@ -41,5 +41,7 @@
   "launchConfirmRevealer": "自动启动 Revealer（30 秒后开始读取并切换到 Revealer 页）",
   "launchConfirmSilent": "静默启动（以后不再弹出此确认）",
   "revealerMatchFailed": "无法从 IO DLL 文件名匹配 Revealer 类型，本次不启动 Revealer",
-  "launchCancelled": "已取消"
+  "launchCancelled": "已取消",
+  "collapseSidebar": "收起侧边栏",
+  "expandSidebar": "展开侧边栏"
 }

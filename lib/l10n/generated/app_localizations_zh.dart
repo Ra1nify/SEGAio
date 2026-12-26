@@ -134,6 +134,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get launchCancelled => '已取消';
+
+  @override
+  String get collapseSidebar => '收起侧边栏';
+
+  @override
+  String get expandSidebar => '展开侧边栏';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -266,4 +272,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get launchCancelled => '已取消';
+
+  @override
+  String get collapseSidebar => '收合側邊欄';
+
+  @override
+  String get expandSidebar => '展開側邊欄';
 }

@@ -41,5 +41,7 @@
   "launchConfirmRevealer": "自動啟動 Revealer（30 秒後開始讀取並切換到 Revealer 頁）",
   "launchConfirmSilent": "靜默啟動（以後不再彈出此確認）",
   "revealerMatchFailed": "無法從 IO DLL 檔案名匹配 Revealer 類型，本次不啟動 Revealer",
-  "launchCancelled": "已取消"
+  "launchCancelled": "已取消",
+  "collapseSidebar": "收合側邊欄",
+  "expandSidebar": "展開側邊欄"
 }

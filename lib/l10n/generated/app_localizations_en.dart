@@ -139,4 +139,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launchCancelled => 'Cancelled';
+
+  @override
+  String get collapseSidebar => 'Collapse sidebar';
+
+  @override
+  String get expandSidebar => 'Expand sidebar';
 }

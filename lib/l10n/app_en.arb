@@ -41,5 +41,7 @@
   "launchConfirmRevealer": "Auto-start Revealer (starts reading after 30 seconds and switches to the Revealer page)",
   "launchConfirmSilent": "Silent launch (don't show this confirmation again)",
   "revealerMatchFailed": "Could not match Revealer type from IO DLL file name; Revealer will not be started this time",
-  "launchCancelled": "Cancelled"
+  "launchCancelled": "Cancelled",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar"
 }
