@@ -79,3 +79,24 @@ public partial class App : Application
         }
     }
 }
+
+/// <summary>
+/// 应用数据目录：打包运行时用 LocalFolder，未打包（exe 直跑/Inno 安装）时
+/// 用 exe 同级 data\（与 Flutter 版便携语义一致，两边数据可互通）。
+/// </summary>
+public static class DataPaths
+{
+    public static string DataDir { get; } = ResolveDataDir();
+
+    private static string ResolveDataDir()
+    {
+        try
+        {
+            return Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+        }
+        catch
+        {
+            return Path.Combine(AppContext.BaseDirectory, "data");
+        }
+    }
+}

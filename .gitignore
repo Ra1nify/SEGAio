@@ -49,3 +49,7 @@ app.*.map.json
 # 代码签名证书私钥原材料——只经 GitHub Secrets 注入，禁止提交
 *.pfx
 temp_ci_signing.pfx
+
+[Bb]in/
+[Oo]bj/
+

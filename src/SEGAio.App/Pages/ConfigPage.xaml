@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="SEGAio.Pages.ConfigPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Loaded="OnLoaded"
+    SizeChanged="OnSizeChanged"
+    mc:Ignorable="d">
+
+    <Grid Padding="24,16,24,12" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <InfoBar x:Name="FeedbackBar" IsClosable="True" IsOpen="False" />
+
+        <!-- ── 列表页 ── -->
+        <Grid x:Name="ListPanel" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="配置管理" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="加载 segatools" Click="OnLoadSegatoolsClick" />
+                    <Button Content="Test" Click="OnTestClick" />
+                    <Button Content="Create" Click="OnCreateClick"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </StackPanel>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" Margin="0,8,0,0">
+                <StackPanel MaxWidth="960" HorizontalAlignment="Stretch">
+                    <StackPanel x:Name="EmptyHost" HorizontalAlignment="Center" Spacing="12" Margin="0,48,0,0">
+                        <TextBlock Text="还没有配置" HorizontalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button Content="加载 segatools" Click="OnLoadSegatoolsClick" />
+                            <Button Content="Create" Click="OnCreateClick"
+                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="ProjectListHost" Spacing="8" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ── 详情页 / 测试配置页（合一，模式由代码切换底部栏与保存目标） ── -->
+        <Grid x:Name="DetailPanel" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Content="返回" VerticalAlignment="Center" Click="OnBackClick" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock x:Name="DetailTitleText" FontWeight="SemiBold" FontSize="16"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Ellipse x:Name="DirtyDot" Width="8" Height="8" Fill="Orange" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <TextBlock x:Name="DirtyText" Text="未保存" Foreground="Orange" FontSize="12"
+                               VerticalAlignment="Center" Visibility="Collapsed" />
+                    <TextBox x:Name="SearchTextBox" Width="200" PlaceholderText="Search..."
+                             VerticalAlignment="Center" TextChanged="OnSearchTextChanged" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Content="RELOAD" Click="OnReloadClick" />
+                    <Button x:Name="SaveButton" Content="SAVE" Click="OnSaveClick"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    <ProgressRing x:Name="SaveRing" Width="16" Height="16" Visibility="Collapsed" IsActive="True" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="AnchorPanel" Width="168" Visibility="Collapsed"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefault}" BorderThickness="0,0,1,0">
+                    <ScrollViewer>
+                        <StackPanel x:Name="AnchorHost" Padding="8" Spacing="2" />
+                    </ScrollViewer>
+                </Border>
+                <ScrollViewer x:Name="FieldsScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="FieldsHost" MaxWidth="960" HorizontalAlignment="Center"
+                                Padding="16,0,16,16" Spacing="16" />
+                </ScrollViewer>
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="0,8,0,0" ColumnSpacing="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BottomPathButton" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0"
+                        Click="OnOpenFolderClick" />
+                <TextBlock x:Name="BottomRightText" Grid.Column="1"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

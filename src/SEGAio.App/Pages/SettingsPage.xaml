@@ -10,6 +10,7 @@
     <ScrollViewer>
         <StackPanel HorizontalAlignment="Center" MaxWidth="960" Padding="24" Spacing="8">
             <TextBlock Text="设置" Style="{StaticResource TitleTextBlockStyle}" />
+            <InfoBar x:Name="StatusInfoBar" IsOpen="False" Margin="0,8,0,0" />
             <TextBlock Text="关于项目" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
 
             <Border
@@ -57,17 +58,35 @@
                 </StackPanel>
             </Border>
 
-            <Expander HorizontalContentAlignment="Stretch" Margin="0,8,0,0">
+            <Expander x:Name="SegatoolsExpander" HorizontalContentAlignment="Stretch" Margin="0,8,0,0">
                 <Expander.Header>
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <FontIcon Glyph="&#xE74E;" VerticalAlignment="Center" />
-                        <TextBlock Text="segatools 版本（未下载）" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SegatoolsVersionText" Text="无数据" VerticalAlignment="Center" />
                     </StackPanel>
                 </Expander.Header>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button Content="在线更新" />
-                    <Button Content="本地更新" />
-                    <Button Content="重置" />
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="OnlineUpdateButton" Content="在线更新" Click="OnOnlineUpdateClick" />
+                        <Button x:Name="LocalUpdateButton" Content="本地更新" Click="OnLocalUpdateClick" />
+                        <Button x:Name="ResetSegatoolsButton" Content="重置" Click="OnResetSegatoolsClick" />
+                    </StackPanel>
+                    <StackPanel x:Name="UpdateProgressPanel" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+                        <ProgressBar x:Name="UpdateProgress" Width="220" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="0" />
+                        <TextBlock x:Name="UpdateProgressText" Text="0%" VerticalAlignment="Center" FontSize="12" />
+                    </StackPanel>
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefault}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="chuniio-rs" />
+                            <TextBlock x:Name="ChuniioVersionText" Text="版本未知，点击检查更新" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                        </StackPanel>
+                        <Button x:Name="CheckChuniioButton" Grid.Column="1" Content="检查更新" Click="OnCheckChuniioClick" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Expander>
 
@@ -85,7 +104,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="主题模式" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" SelectedIndex="0" MinWidth="160">
+                        <ComboBox x:Name="ThemeCombo" Grid.Column="1" SelectedIndex="0" MinWidth="160" SelectionChanged="OnThemeSelectionChanged">
                             <ComboBoxItem Content="跟随系统" />
                             <ComboBoxItem Content="浅色模式" />
                             <ComboBoxItem Content="深色模式" />
@@ -96,8 +115,11 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="语言" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" SelectedIndex="0" MinWidth="160">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="语言" />
+                            <TextBlock Text="切换后重启应用生效" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                        </StackPanel>
+                        <ComboBox x:Name="LanguageCombo" Grid.Column="1" SelectedIndex="0" MinWidth="160" SelectionChanged="OnLanguageSelectionChanged">
                             <ComboBoxItem Content="简体中文" />
                             <ComboBoxItem Content="繁体中文" />
                             <ComboBoxItem Content="English" />
@@ -109,7 +131,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="窗口材质" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" SelectedIndex="0" MinWidth="160">
+                        <ComboBox x:Name="MaterialCombo" Grid.Column="1" SelectedIndex="0" MinWidth="160" SelectionChanged="OnMaterialSelectionChanged">
                             <ComboBoxItem Content="云母" />
                             <ComboBoxItem Content="亚克力" />
                             <ComboBoxItem Content="云母 Alt / Tabbed" />
@@ -126,9 +148,31 @@
                 CornerRadius="8"
                 Padding="16">
                 <StackPanel Spacing="12">
-                    <ToggleSwitch Header="静默启动（全局）" />
-                    <ToggleSwitch Header="伴随启动 Revealer（全局）" />
+                    <ToggleSwitch x:Name="SilentLaunchToggle" Header="静默启动（全局）" Toggled="OnSilentLaunchToggled" />
+                    <ToggleSwitch x:Name="AutoRevealerToggle" Header="伴随启动 Revealer（全局）" Toggled="OnAutoRevealerToggled" />
                 </StackPanel>
+            </Border>
+
+            <TextBlock Text="数据管理" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefault}"
+                BorderBrush="{ThemeResource CardStrokeColorDefault}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE838;" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="数据存储" />
+                        <TextBlock Text="应用运行数据、配置缓存及 segatools 存档" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </StackPanel>
+                    <Button x:Name="OpenFolderButton" Grid.Column="2" Content="打开文件夹" Click="OnOpenFolderClick" VerticalAlignment="Center" />
+                </Grid>
             </Border>
         </StackPanel>
     </ScrollViewer>
