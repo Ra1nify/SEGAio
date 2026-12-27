@@ -74,3 +74,12 @@
 ## 工作量估计
 
 Spike 半天–1 天；核心+服务移植 2–4 天；页面层 5–10 天；打包/CI/验收 1–2 天。合计约 2–3 周兼职节奏，或 1 周全职冲刺。
+
+## 实施状态（2026-12-27）
+
+- [x] Phase 1 Spike：通过（渲染质感 / P/Invoke 数据链 / 描述符表单三项均成立；假 Rustnithm 共享内存端到端点亮 AIR1）。
+- [x] Phase 2 核心层：完成。`SEGAio.Core`（INI 无损读写含缓存、19 种类注册表全量平移、Project/AppSettings/ProjectStore 与 Flutter 版 JSON 格式双向兼容），xUnit 测试全量通过。
+- [x] Phase 3 服务层：完成。SegatoolsUpdater（新校验链）、ChuniioRsUpdater、MinorMatcher 平移，测试通过。
+- [x] Phase 4 页面层：完成。Launcher（确认弹窗/轮询/日志/伴随逻辑）、Config（列表+详情+测试页，62 section/415 字段描述符，脏守卫、锚点导航）、Revealer 三家族 Canvas 页 + 设置页（主题/材质真切换）。简化项见各页实现内注释（slider/touch 点击网格简化为 VK 行、aime 建卡未移植、Mai2 挖空近似、字段 tooltip/类别搜索建议未移植、VK 扫描为窗口一次性捕获）。
+- [x] Phase 5 打包与 CI：根目录 `build.ps1`（复用 sign.ps1/Inno 发现逻辑）、`setup.iss` 改指 publish 输出、CI 换 .NET 工具链并保留双 workflow 骨架；本地 publish + zip + 直跑存活已验证。未推送，CI 远端验证待推送后进行。
+- [ ] Phase 6 Cutover：待应用所有者验收 WinUI 版后执行（删 Flutter 树、README 重写、首个签名正式版）。

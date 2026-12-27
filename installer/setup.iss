@@ -37,19 +37,14 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+; WinUI3 unpackaged 发布输出（build.ps1 用 /DPublishDir 注入；源目录不入仓库）
+#ifndef PublishDir
+#define PublishDir "..\artifacts\win-x64"
+#endif
+
 [Files]
-; 主程序
-Source: "{#BuildDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; Flutter 引擎 DLL
-Source: "{#BuildDir}\flutter_windows.dll"; DestDir: "{app}"; Flags: ignoreversion
-; Rust FFI DLL
-Source: "{#BuildDir}\rust_io.dll"; DestDir: "{app}"; Flags: ignoreversion
-; 数据目录（flutter_assets、icudtl.dat 等）
-Source: "{#BuildDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
-; 插件 DLL（如有）
-Source: "{#BuildDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-; 构建配置文件（避免缺失）
-Source: "{#BuildDir}\*.pak"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+; dotnet publish 全部输出（exe + WinAppSDK 运行时 + rust_io.dll 等）
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

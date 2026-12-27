@@ -69,7 +69,7 @@ jobs:
           }
 
           $files = @(
-            Get-ChildItem dist\*.exe, dist\*.zip -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            Get-ChildItem dist\*.exe, dist\*.zip, dist\installer\*.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
           )
           if (-not $files) {
             Write-Error "No installer/zip binaries found in dist folder to attach to release!"

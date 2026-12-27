@@ -97,15 +97,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # fluent_ui 4.16.0 targets Flutter 3.44.0 (see its CHANGELOG); the
-      # 3.41.6 stable SDK lacks ScrollCacheExtent/onReorderItem it uses.
-      # Keep this pin in step with the fluent_ui major/minor in pubspec.yaml.
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
         with:
-          flutter-version: '3.44.0'
-          channel: 'stable'
-          cache: true
+          dotnet-version: '11.0.x'
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -129,12 +124,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "rust_io.dll build failed" }
           cargo test --manifest-path native/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw "cargo test failed" }
-          flutter pub get
-          if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed" }
-          flutter analyze
-          if ($LASTEXITCODE -ne 0) { throw "flutter analyze failed" }
-          flutter test
-          if ($LASTEXITCODE -ne 0) { throw "flutter test failed" }
+          dotnet test src/SEGAio.Tests/SEGAio.Tests.csproj -p:Platform=x64
+          if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
 
       - name: Build and Package
         shell: pwsh
@@ -144,34 +135,35 @@ jobs:
         run: |
           $ver = "${{ needs.prepare.outputs.version }}"
           $sign = "${{ inputs.sign }}"
-          Write-Host "Running .\tool\build_release.ps1 -SkipRust -Installer -Version '$ver' (Sign=$sign)"
+          Write-Host "Running .\build.ps1 -Version '$ver' (Sign=$sign)"
           if ($sign -eq 'true') {
-            .\tool\build_release.ps1 -SkipRust -Installer -Version $ver -Sign
+            .\build.ps1 -Version $ver -Sign
           } else {
-            .\tool\build_release.ps1 -SkipRust -Installer -Version $ver
+            .\build.ps1 -Version $ver
           }
 
       - name: Verify and Zip Portable Build
         shell: pwsh
         run: |
           $ver = "${{ needs.prepare.outputs.version }}"
-          $releaseDir = 'build\windows\x64\runner\Release'
+          $publishDir = 'artifacts\win-x64'
           foreach ($required in @('SEGAio.exe', 'rust_io.dll')) {
-            if (-not (Test-Path (Join-Path $releaseDir $required))) {
+            if (-not (Test-Path (Join-Path $publishDir $required))) {
               Write-Error "Missing required build output: $required"
               exit 1
             }
           }
-          $setup = 'installer\SEGAio-Setup-*.exe'
-          if (-not (Get-ChildItem $setup -ErrorAction SilentlyContinue)) {
-            Write-Error "No installer built under installer!"
+          if (-not (Get-ChildItem 'artifacts\installer\SEGAio-Setup-*.exe' -ErrorAction SilentlyContinue)) {
+            Write-Error "No installer built under artifacts\installer!"
             exit 1
           }
-          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
           $zip = Join-Path 'artifacts' "SEGAio-$ver-windows-x64.zip"
-          Compress-Archive -Path (Join-Path $releaseDir '*') -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) {
+            Write-Error "Portable zip missing: $zip"
+            exit 1
+          }
           Write-Host "Build verified:"
-          Get-ChildItem artifacts, installer\SEGAio-Setup-*.exe | ForEach-Object {
+          Get-ChildItem artifacts\*.zip, artifacts\installer\*.exe | ForEach-Object {
             $sizeMb = [math]::Round($_.Length / 1MB, 2)
             Write-Host "  - $($_.Name) ($sizeMb MB)"
           }
@@ -185,5 +177,5 @@ jobs:
           name: segaio-${{ needs.prepare.outputs.version }}-windows-x64
           path: |
             artifacts/*.zip
-            installer/SEGAio-Setup-*.exe
+            artifacts/installer/*.exe
           retention-days: 30

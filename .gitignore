@@ -50,6 +50,9 @@ app.*.map.json
 *.pfx
 temp_ci_signing.pfx
 
+# WinUI3 构建产物（build.ps1 输出）
+/artifacts/
+
 [Bb]in/
 [Oo]bj/
 
