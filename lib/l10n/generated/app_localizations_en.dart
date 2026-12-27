@@ -127,7 +127,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launchConfirmRevealer =>
-      'Auto-start Revealer (starts reading after 30 seconds and switches to the Revealer page)';
+      'Auto-start Revealer (starts reading immediately and switches to the Revealer page when input data arrives)';
 
   @override
   String get launchConfirmSilent =>

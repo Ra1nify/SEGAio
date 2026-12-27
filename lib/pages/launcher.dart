@@ -17,11 +17,12 @@ class _RunState {
   _RunState(this.project, this.key, this.label);
 
   final Project project;
-  final String key;    // '${project.id}' 或 '${project.id}#sat'
-  final String label;  // 'MAIN' / 'SAT'
-  int nativeId = 0;    // Rust launcher 实例 id
+  final String key; // '${project.id}' 或 '${project.id}#sat'
+  final String label; // 'MAIN' / 'SAT'
+  int nativeId = 0; // Rust launcher 实例 id
   Timer? pollTimer;
-  Timer? revealerTimer;
+  // 等待首个 Revealer 数据 patch 的订阅（数据到达即触发跳转并取消）
+  StreamSubscription<RevealerPatch>? revealerSub;
   Timer? navTimer;
   bool navCancelled = false;
   bool revealerPending = false;
@@ -49,8 +50,8 @@ class _RunState {
 
   void dispose() {
     stopPolling();
-    revealerTimer?.cancel();
-    revealerTimer = null;
+    revealerSub?.cancel();
+    revealerSub = null;
     navTimer?.cancel();
     navTimer = null;
     navCancelled = true;
@@ -139,8 +140,10 @@ class LauncherPageState extends State<LauncherPage> {
 
   /// 确保主 bat 存在：优先用已有的 launch.bat / launch_terminal.bat，
   /// 都没有时按 registry 生成内容写入 launch.bat（不覆盖已有文件）。
-  Future<String> _ensureMainBat(Project project,
-      {void Function(String)? log}) async {
+  Future<String> _ensureMainBat(
+    Project project, {
+    void Function(String)? log,
+  }) async {
     for (final name in ['launch.bat', 'launch_terminal.bat']) {
       final f = File(p.join(project.path, name));
       if (await f.exists()) return f.path;
@@ -148,7 +151,8 @@ class LauncherPageState extends State<LauncherPage> {
     final target = File(p.join(project.path, 'launch.bat'));
     if (!await target.exists()) {
       await target.writeAsString(
-          LaunchScripts.getBatContent(project.type, project.path));
+        LaunchScripts.getBatContent(project.type, project.path),
+      );
       log?.call('[generated launch.bat from registry: ${target.path}]');
     }
     return target.path;
@@ -158,10 +162,17 @@ class LauncherPageState extends State<LauncherPage> {
   // 启动：Rust 隐藏窗口执行模板 bat（不改文件，stdin=nul 使 pause 立即通过）
   // ─────────────────────────────────────────────
   /// 返回 true 表示本次真正启动成功（nativeId>0）。
-  Future<bool> _launch(Project project, String key, String batPath, String label,
-      {String? extraLog}) async {
+  Future<bool> _launch(
+    Project project,
+    String key,
+    String batPath,
+    String label, {
+    String? extraLog,
+  }) async {
     final existing = _runs[key];
-    if (existing != null && !existing.cmdExited && existing.launchError == null) return false;
+    if (existing != null && !existing.cmdExited && existing.launchError == null) {
+      return false;
+    }
 
     final rs = _RunState(project, key, label);
     _runs[key] = rs;
@@ -206,7 +217,9 @@ class LauncherPageState extends State<LauncherPage> {
   // 监听：轮询主游戏进程，退出后自动清理 daemon
   // ─────────────────────────────────────────────
   void _startPolling(_RunState rs) {
-    rs.pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+    rs.pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (
+      _,
+    ) async {
       final gt = _gtOf(rs.project);
       if (gt == null || !mounted) {
         rs.stopPolling();
@@ -225,7 +238,7 @@ class LauncherPageState extends State<LauncherPage> {
       } else if (rs.gameSeen) {
         // 游戏已退出 → 清理 daemon，回到 Idle
         rs.gameAlive = false;
-        rs.revealerTimer?.cancel();
+        rs.revealerSub?.cancel();
         rs.navTimer?.cancel();
         rs.navTimer = null;
         rs.navCancelled = true;
@@ -238,16 +251,24 @@ class LauncherPageState extends State<LauncherPage> {
       } else if (rs.cmdExited) {
         // cmd 退出但从未检测到游戏 → 启动失败或进程名不符
         rs.stopPolling();
-        rs.addLog('[cmd exited without detecting game process: ${gt.gameProcess}.exe]');
+        rs.addLog(
+          '[cmd exited without detecting game process: ${gt.gameProcess}.exe]',
+        );
         if (mounted) setState(() {});
       }
     });
   }
 
   Future<bool> _isProcRunning(String procName) async {
-    final exe = procName.toLowerCase().endsWith('.exe') ? procName : '$procName.exe';
+    final exe = procName.toLowerCase().endsWith('.exe')
+        ? procName
+        : '$procName.exe';
     try {
-      final r = await Process.run('tasklist', ['/fi', 'IMAGENAME eq $exe', '/nh']);
+      final r = await Process.run('tasklist', [
+        '/fi',
+        'IMAGENAME eq $exe',
+        '/nh',
+      ]);
       // 进程名本身是 ASCII，不受本地化/乱码影响
       return r.stdout.toString().contains(exe);
     } catch (_) {
@@ -278,7 +299,7 @@ class LauncherPageState extends State<LauncherPage> {
       } catch (_) {}
     }
     await _cleanupDaemons(project);
-    rs.revealerTimer?.cancel();
+    rs.revealerSub?.cancel();
     rs.navTimer?.cancel();
     rs.navTimer = null;
     rs.navCancelled = true;
@@ -329,21 +350,22 @@ class LauncherPageState extends State<LauncherPage> {
     final effAuto = project.effectiveAutoRevealer(_globalAutoRevealer);
     final badgeParts = <String>[];
     if (effSilent != _globalSilent) {
-      badgeParts.add(project.silentLaunchOverride == true
-          ? '静默: 本项目开'
-          : '静默: 本项目关');
+      badgeParts.add(
+        project.silentLaunchOverride == true ? '静默: 本项目开' : '静默: 本项目关',
+      );
     } else if (effSilent) {
       badgeParts.add('静默: 全局开');
     }
     if (effAuto != _globalAutoRevealer) {
-      badgeParts.add(project.autoRevealerOverride == true
-          ? '伴随 Revealer: 本项目开'
-          : '伴随 Revealer: 本项目关');
+      badgeParts.add(
+        project.autoRevealerOverride == true
+            ? '伴随 Revealer: 本项目开'
+            : '伴随 Revealer: 本项目关',
+      );
     } else if (effAuto) {
       badgeParts.add('伴随 Revealer: 全局开');
     }
-    final badgeText =
-        badgeParts.isEmpty ? null : badgeParts.join('  ·  ');
+    final badgeText = badgeParts.isEmpty ? null : badgeParts.join('  ·  ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
@@ -353,12 +375,16 @@ class LauncherPageState extends State<LauncherPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ListTile(
-              title: Text('${project.name} (${project.type})',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(project.path,
-                  style: FluentTheme.of(context).typography.caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
+              title: Text(
+                '${project.name} (${project.type})',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                project.path,
+                style: FluentTheme.of(context).typography.caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             if (badgeText != null)
               Padding(
@@ -386,7 +412,12 @@ class LauncherPageState extends State<LauncherPage> {
     return File(p.join(project.path, 'launch_satellite.bat')).existsSync();
   }
 
-  Widget _buildInstanceRow(Project project, String key, String label, String slot) {
+  Widget _buildInstanceRow(
+    Project project,
+    String key,
+    String label,
+    String slot,
+  ) {
     final rs = _runs[key];
     final running = rs?.gameAlive ?? false;
     final status = rs?.statusText ?? 'Idle';
@@ -400,17 +431,22 @@ class LauncherPageState extends State<LauncherPage> {
             children: [
               SizedBox(
                 width: 44,
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: FluentTheme.of(context).accentColor)),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: FluentTheme.of(context).accentColor,
+                  ),
+                ),
               ),
               _StatusBadge(running: running, status: status),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  rs?.batName.isNotEmpty == true ? rs!.batName : '$slot launch script',
+                  rs?.batName.isNotEmpty == true
+                      ? rs!.batName
+                      : '$slot launch script',
                   style: FluentTheme.of(context).typography.caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -420,7 +456,9 @@ class LauncherPageState extends State<LauncherPage> {
                 message: running ? 'Already running' : 'Launch',
                 child: IconButton(
                   icon: const Icon(FluentIcons.play, size: 16),
-                  onPressed: running ? null : () => _onLaunch(project, key, slot, label),
+                  onPressed: running
+                      ? null
+                      : () => _onLaunch(project, key, slot, label),
                 ),
               ),
               Tooltip(
@@ -431,12 +469,17 @@ class LauncherPageState extends State<LauncherPage> {
                 ),
               ),
               IconButton(
-                icon: Icon(rs != null && rs.logExpanded
-                    ? FluentIcons.chevron_up
-                    : FluentIcons.chevron_down,
-                    size: 14),
+                icon: Icon(
+                  rs != null && rs.logExpanded
+                      ? FluentIcons.chevron_up
+                      : FluentIcons.chevron_down,
+                  size: 14,
+                ),
                 onPressed: () => setState(() {
-                  final s = _runs.putIfAbsent(key, () => _RunState(project, key, label));
+                  final s = _runs.putIfAbsent(
+                    key,
+                    () => _RunState(project, key, label),
+                  );
                   s.logExpanded = !s.logExpanded;
                 }),
               ),
@@ -451,7 +494,12 @@ class LauncherPageState extends State<LauncherPage> {
     );
   }
 
-  Future<void> _onLaunch(Project project, String key, String slot, String label) async {
+  Future<void> _onLaunch(
+    Project project,
+    String key,
+    String slot,
+    String label,
+  ) async {
     final bats = await _findBats(project.path);
     var bat = bats[slot];
     String? generatedLog;
@@ -461,11 +509,14 @@ class LauncherPageState extends State<LauncherPage> {
     }
     if (bat == null) {
       if (mounted) {
-        displayInfoBar(context, builder: (c, close) => InfoBar(
-          title: const Text('No launch script'),
-          content: const Text('未找到 launch_satellite.bat'),
-          severity: InfoBarSeverity.warning,
-        ));
+        displayInfoBar(
+          context,
+          builder: (c, close) => InfoBar(
+            title: const Text('No launch script'),
+            content: const Text('未找到 launch_satellite.bat'),
+            severity: InfoBarSeverity.warning,
+          ),
+        );
       }
       return;
     }
@@ -475,7 +526,9 @@ class LauncherPageState extends State<LauncherPage> {
 
     final settings = await AppSettings.load();
     if (!mounted) return;
-    final effectiveSilent = project.effectiveSilentLaunch(settings.silentLaunch);
+    final effectiveSilent = project.effectiveSilentLaunch(
+      settings.silentLaunch,
+    );
     final effectiveAuto = project.effectiveAutoRevealer(settings.autoRevealer);
     var auto = effectiveAuto;
 
@@ -495,19 +548,27 @@ class LauncherPageState extends State<LauncherPage> {
                 const SizedBox(height: 12),
                 Checkbox(
                   checked: dialogAuto,
-                  onChanged: (v) => setDialogState(() => dialogAuto = v ?? false),
+                  onChanged: (v) =>
+                      setDialogState(() => dialogAuto = v ?? false),
                   content: Text(loc.launchConfirmRevealer),
                 ),
                 Checkbox(
                   checked: dialogSilent,
-                  onChanged: (v) => setDialogState(() => dialogSilent = v ?? false),
+                  onChanged: (v) =>
+                      setDialogState(() => dialogSilent = v ?? false),
                   content: Text(loc.launchConfirmSilent),
                 ),
               ],
             ),
             actions: [
-              Button(child: const Text('Cancel'), onPressed: () => Navigator.pop(ctx, false)),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Launch')),
+              Button(
+                child: const Text('Cancel'),
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Launch'),
+              ),
             ],
           ),
         ),
@@ -529,7 +590,13 @@ class LauncherPageState extends State<LauncherPage> {
       }
     }
 
-    final started = await _launch(project, key, batPath, label, extraLog: generatedLog);
+    final started = await _launch(
+      project,
+      key,
+      batPath,
+      label,
+      extraLog: generatedLog,
+    );
     if (!started || !mounted) return;
     if (!auto) return;
 
@@ -539,25 +606,40 @@ class LauncherPageState extends State<LauncherPage> {
     if (!mounted) return;
     if (match == null) {
       rs.addLog('[revealer] match failed, skip');
-      displayInfoBar(context, builder: (c, close) => InfoBar(
-        title: Text(loc.revealer),
-        content: Text(loc.revealerMatchFailed),
-        severity: InfoBarSeverity.error,
-      ));
+      displayInfoBar(
+        context,
+        builder: (c, close) => InfoBar(
+          title: Text(loc.revealer),
+          content: Text(loc.revealerMatchFailed),
+          severity: InfoBarSeverity.error,
+        ),
+      );
       setState(() {});
       return;
     }
     rs.revealerPending = true;
-    rs.revealerTimer?.cancel();
-    rs.revealerTimer = Timer(const Duration(seconds: 30), () {
-      if (!mounted) return;
-      GoRevealerBridge.instance.start(RevealerConfig(
+    // 立即启动 bridge：Rust 轮询线程自带等待/重连（OpenFileMapping 失败时
+    // 每轮重试），不需要 30s 定时空等；页面跳转改为首个数据 patch 触发。
+    GoRevealerBridge.instance.start(
+      RevealerConfig(
         variety: match.variety,
         majorType: match.family,
         minorType: match.minor,
-      ));
+      ),
+    );
+    rs.addLog('[revealer] waiting for shared memory (${match.minor})');
+    late final StreamSubscription<RevealerPatch> sub;
+    sub = GoRevealerBridge.instance.patches.listen((patch) {
+      if (patch.chusanRaw == null &&
+          patch.mu3Raw == null &&
+          patch.mai2Raw == null) {
+        return;
+      }
+      sub.cancel();
+      rs.revealerSub = null;
+      if (!mounted) return;
       rs.revealerPending = false;
-      rs.addLog('[revealer] started (${match.minor})');
+      rs.addLog('[revealer] data detected (${match.minor})');
       rs.navCancelled = false;
       rs.navTimer?.cancel();
       displayInfoBar(
@@ -589,12 +671,15 @@ class LauncherPageState extends State<LauncherPage> {
       });
       setState(() {});
     });
+    rs.revealerSub = sub;
     setState(() {});
   }
 
   Widget _buildLogPanel(_RunState rs) {
-    final logHeight =
-        (MediaQuery.of(context).size.height * 0.4).clamp(200.0, 420.0);
+    final logHeight = (MediaQuery.of(context).size.height * 0.4).clamp(
+      200.0,
+      420.0,
+    );
     final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     // 终端例外：日志面板需要固定终端配色，仅此一处允许自定义色值，
     // 随主题亮度在 GitHub dark/light 两组常量间切换。
@@ -611,15 +696,18 @@ class LauncherPageState extends State<LauncherPage> {
         borderRadius: BorderRadius.circular(6),
       ),
       child: rs.logLines.isEmpty
-          ? Text('No output yet.',
-              style: TextStyle(color: sub, fontSize: 12))
+          ? Text('No output yet.', style: TextStyle(color: sub, fontSize: 12))
           : ListView.builder(
               reverse: true, // 最新一行显示在最底部并保持可见
               itemCount: rs.logLines.length,
               itemBuilder: (context, i) => Text(
                 rs.logLines[rs.logLines.length - 1 - i],
                 style: TextStyle(
-                    fontFamily: 'Consolas', fontSize: 11, color: fg, height: 1.4),
+                  fontFamily: 'Consolas',
+                  fontSize: 11,
+                  color: fg,
+                  height: 1.4,
+                ),
               ),
             ),
     );
@@ -649,9 +737,20 @@ class _StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 5),
-          Text(status, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
+          Text(
+            status,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

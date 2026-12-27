@@ -330,7 +330,7 @@ abstract class AppLocalizations {
   /// No description provided for @launchConfirmRevealer.
   ///
   /// In en, this message translates to:
-  /// **'Auto-start Revealer (starts reading after 30 seconds and switches to the Revealer page)'**
+  /// **'Auto-start Revealer (starts reading immediately and switches to the Revealer page when input data arrives)'**
   String get launchConfirmRevealer;
 
   /// No description provided for @launchConfirmSilent.

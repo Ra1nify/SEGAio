@@ -123,7 +123,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get launchConfirmBat => '启动脚本';
 
   @override
-  String get launchConfirmRevealer => '自动启动 Revealer（30 秒后开始读取并切换到 Revealer 页）';
+  String get launchConfirmRevealer =>
+      '自动启动 Revealer（立即开始读取，检测到输入数据后切换到 Revealer 页）';
 
   @override
   String get launchConfirmSilent => '静默启动（以后不再弹出此确认）';
@@ -261,7 +262,8 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get launchConfirmBat => '啟動腳本';
 
   @override
-  String get launchConfirmRevealer => '自動啟動 Revealer（30 秒後開始讀取並切換到 Revealer 頁）';
+  String get launchConfirmRevealer =>
+      '自動啟動 Revealer（立即開始讀取，偵測到輸入資料後切換到 Revealer 頁）';
 
   @override
   String get launchConfirmSilent => '靜默啟動（以後不再彈出此確認）';
