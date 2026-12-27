@@ -1,0 +1,159 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SEGAio.Models;
+
+namespace SEGAio.Core.Services;
+
+/// <summary>
+/// </summary>
+public sealed class ProjectStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new TolerantNullableBoolConverter() },
+    };
+
+    private readonly object _gate = new();
+    private List<Project> _projects = [];
+    private bool _loaded;
+
+    public static ProjectStore Instance { get; } = new();
+
+    public event EventHandler? Changed;
+
+    public IReadOnlyList<Project> Projects
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new List<Project>(_projects).AsReadOnly();
+            }
+        }
+    }
+
+    public bool IsLoaded
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _loaded;
+            }
+        }
+    }
+
+    public async Task LoadAsync(string dataDir, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_loaded) return;
+        }
+
+        List<Project> loaded = [];
+        var file = Path.Combine(dataDir, "projects.json");
+        try
+        {
+            if (File.Exists(file))
+            {
+                var text = await File.ReadAllTextAsync(file, ct);
+                if (JsonSerializer.Deserialize<List<Project>>(text, JsonOptions) is { } parsed)
+                {
+                    loaded = parsed;
+                }
+            }
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            loaded = [];
+        }
+
+        loaded.Sort((a, b) => a.SortIndex.CompareTo(b.SortIndex));
+        lock (_gate)
+        {
+            _projects = loaded;
+            _loaded = true;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task AddAsync(string dataDir, Project p, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _projects = [.. _projects, p];
+        }
+
+        await PersistAsync(dataDir, ct);
+    }
+
+    public async Task RemoveByIdAsync(string dataDir, string id, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _projects = _projects.Where(e => !string.Equals(e.Id, id, StringComparison.Ordinal)).ToList();
+        }
+
+        await PersistAsync(dataDir, ct);
+    }
+
+    public Task SaveAsync(string dataDir, CancellationToken ct = default) => PersistAsync(dataDir, ct);
+
+    private async Task PersistAsync(string dataDir, CancellationToken ct)
+    {
+        List<Project> snapshot;
+        lock (_gate)
+        {
+            snapshot = new List<Project>(_projects);
+        }
+
+        var sorted = snapshot.OrderBy(p => p.SortIndex).ToList();
+        var json = JsonSerializer.Serialize(sorted, JsonOptions);
+        Directory.CreateDirectory(dataDir);
+        await File.WriteAllTextAsync(Path.Combine(dataDir, "projects.json"), json, ct);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// </summary>
+    private sealed class TolerantNullableBoolConverter : JsonConverter<bool?>
+    {
+        public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.True:
+                    return true;
+                case JsonTokenType.False:
+                    return false;
+                case JsonTokenType.Null:
+                    return null;
+                case JsonTokenType.Number when reader.TryGetInt32(out var v):
+                    return v switch
+                    {
+                        1 => true,
+                        0 => false,
+                        -1 => null,
+                        _ => throw new JsonException($"Invalid nullable bool override value: {v}"),
+                    };
+                default:
+                    throw new JsonException($"Unexpected token {reader.TokenType} for nullable bool override.");
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+        {
+            if (value is null)
+            {
+                writer.WriteNullValue();
+            }
+            else
+            {
+                writer.WriteBooleanValue(value.Value);
+            }
+        }
+    }
+}

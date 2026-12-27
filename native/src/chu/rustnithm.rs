@@ -3,12 +3,16 @@ use super::{ChusanData, ChusanParser};
 pub struct RustnithmParser;
 
 impl ChusanParser for RustnithmParser {
+    fn required_len(&self) -> usize {
+        136
+    }
+
     fn get_name(&self) -> &'static str {
         "Rustnithm"
     }
 
     fn parse(&self, raw: &[u8]) -> ChusanData {
-        if raw.len() < 136 {
+        if raw.len() < self.required_len() {
             return ChusanData::default();
         }
 

@@ -1,0 +1,179 @@
+name: CI
+
+# Builds SEGAio on every push to main and on manual dispatch. The reusable
+# (workflow_call) form is what Publish uses, with signing enabled. Signing
+# secrets are optional: without SEGAIO_PFX_BASE64 an unsigned build is
+# produced, except that Publish (sign=true) fails closed at the sign step.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Exact release version (optional, calculated if omitted)
+        required: false
+        type: string
+        default: ''
+      sign:
+        description: Authenticode-sign the app exe and installer
+        required: false
+        type: boolean
+        default: false
+      upload:
+        description: Upload build outputs as workflow artifact
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      SEGAIO_PFX_BASE64:
+        required: false
+      SEGAIO_PFX_PASSWORD:
+        required: false
+    outputs:
+      version:
+        description: Resolved build version
+        value: ${{ jobs.prepare.outputs.version }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Fetch remote tags
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+
+      - name: Determine Version
+        id: version
+        shell: pwsh
+        run: |
+          $explicitVersion = "${{ inputs.version }}"
+          if ($explicitVersion) {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$explicitVersion"
+            Write-Host "Using explicitly provided version: $explicitVersion"
+          } else {
+            # Same scheme as existing tags (26.02.00, 26.02.01): yy.MM.<seq>,
+            # where seq is today's highest existing sequence + 1 (starting at 00).
+            $today = (Get-Date).ToUniversalTime().ToString('yy.MM')
+            $seq = 0
+            $tags = git tag -l "$today.*"
+            if ($tags) {
+              $pattern = "^$([regex]::Escape($today))\.(\d+)$"
+              foreach ($t in ($tags -split "`r?`n")) {
+                if ($t.Trim() -match $pattern) {
+                  $seq = [Math]::Max($seq, [int]$Matches[1] + 1)
+                }
+              }
+            }
+            $version = "$today.{0:D2}" -f $seq
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+            Write-Host "Resolved version: $version"
+          }
+
+  build:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Inno Setup 7
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_2_0_0/innosetup-7.2.0-preview-1-x64.exe'
+          $installer = Join-Path $env:TEMP 'innosetup-7.2.0-preview-1-x64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $proc = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "Inno Setup 7 installer exited with code $($proc.ExitCode)"
+          }
+          Remove-Item $installer -Force -ErrorAction SilentlyContinue
+
+      - name: Build rust_io.dll and run test gates
+        shell: pwsh
+        run: |
+          .\native\build_rust_io.ps1
+          if ($LASTEXITCODE -ne 0) { throw "rust_io.dll build failed" }
+          cargo test --manifest-path native/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "cargo test failed" }
+          dotnet test src/SEGAio.Tests/SEGAio.Tests.csproj -p:Platform=x64
+          if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
+
+      - name: Build and Package
+        shell: pwsh
+        env:
+          SEGAIO_PFX_BASE64: ${{ secrets.SEGAIO_PFX_BASE64 }}
+          SEGAIO_PFX_PASSWORD: ${{ secrets.SEGAIO_PFX_PASSWORD }}
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $sign = "${{ inputs.sign }}"
+          Write-Host "Running .\build.ps1 -Version '$ver' (Sign=$sign)"
+          if ($sign -eq 'true') {
+            .\build.ps1 -Version $ver -Sign
+          } else {
+            .\build.ps1 -Version $ver
+          }
+
+      - name: Verify and Zip Portable Build
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $publishDir = 'artifacts\win-x64'
+          foreach ($required in @('SEGAio.exe', 'rust_io.dll')) {
+            if (-not (Test-Path (Join-Path $publishDir $required))) {
+              Write-Error "Missing required build output: $required"
+              exit 1
+            }
+          }
+          if (-not (Get-ChildItem 'artifacts\installer\SEGAio-Setup-*.exe' -ErrorAction SilentlyContinue)) {
+            Write-Error "No installer built under artifacts\installer!"
+            exit 1
+          }
+          $zip = Join-Path 'artifacts' "SEGAio-$ver-windows-x64.zip"
+          if (-not (Test-Path $zip)) {
+            Write-Error "Portable zip missing: $zip"
+            exit 1
+          }
+          Write-Host "Build verified:"
+          Get-ChildItem artifacts\*.zip, artifacts\installer\*.exe | ForEach-Object {
+            $sizeMb = [math]::Round($_.Length / 1MB, 2)
+            Write-Host "  - $($_.Name) ($sizeMb MB)"
+          }
+
+      # inputs.upload only carries a value on workflow_call; push/dispatch
+      # events have it empty, so gate on the event instead of the input alone.
+      - name: Upload Build Artifact
+        if: ${{ github.event_name != 'workflow_call' || inputs.upload }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: segaio-${{ needs.prepare.outputs.version }}-windows-x64
+          path: |
+            artifacts/*.zip
+            artifacts/installer/*.exe
+          retention-days: 30
