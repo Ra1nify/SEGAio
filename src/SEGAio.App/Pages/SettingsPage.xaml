@@ -21,7 +21,7 @@
                 Padding="16">
                 <StackPanel Spacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <FontIcon Glyph="&#xE713;" FontSize="28" />
+                        <Image Source="ms-appx:///Assets/Logo.png" Width="40" Height="40" />
                         <StackPanel>
                             <TextBlock Text="SEGAio" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="版本 2.0.0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
