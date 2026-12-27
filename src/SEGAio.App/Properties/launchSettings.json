@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "SEGAio (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "SEGAio (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

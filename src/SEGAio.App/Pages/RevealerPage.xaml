@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="SEGAio.Pages.RevealerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Loaded="OnLoaded"
+    mc:Ignorable="d">
+
+    <Grid Padding="24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- OptionBar：种类 + dll 类型 + 预览开关（无自定义输入，与 Flutter 版最终形态一致） -->
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="Revealer" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <ComboBox SelectedIndex="0" MinWidth="110" VerticalAlignment="Center">
+                <ComboBoxItem Content="Chusan" />
+                <ComboBoxItem Content="Chuni" />
+                <ComboBoxItem Content="Mu3" />
+                <ComboBoxItem Content="Mai2" />
+            </ComboBox>
+            <ComboBox SelectedIndex="0" MinWidth="140" VerticalAlignment="Center">
+                <ComboBoxItem Content="Rustnithm" />
+                <ComboBoxItem Content="LaveritaV3" />
+                <ComboBoxItem Content="TasollerV2" />
+                <ComboBoxItem Content="TasollerPlus" />
+                <ComboBoxItem Content="Yubideck" />
+            </ComboBox>
+            <ToggleSwitch x:Name="PreviewToggle" Header="开始预览" VerticalAlignment="Center" Toggled="OnPreviewToggled" />
+        </StackPanel>
+
+        <Border
+            Grid.Row="1"
+            Background="{ThemeResource CardBackgroundFillColorDefault}"
+            BorderBrush="{ThemeResource CardStrokeColorDefault}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <Canvas x:Name="Board" Width="900" Height="420" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock
+            Grid.Row="2"
+            Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            TextWrapping="Wrap" />
+    </Grid>
+</Page>
